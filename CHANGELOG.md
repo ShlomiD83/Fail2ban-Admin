@@ -3,6 +3,11 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- Editor: CodeMirror updated (commands 6.11.2, search 6.7.3, view 6.44.2; Dependabot ShlomiD83/Fail2ban-Admin#1).
+
 ## 2026.11.27-1215
 
 ### Changed
