@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.02-2026
 
 ### Changed
 - Builds and the weekly CVE check sign in to Docker Hub and GHCR with up to 3 tries, 15 s apart, so one dropped
