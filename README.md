@@ -122,12 +122,14 @@ existing files and new jail files only need a reload.
 
 ## Environment variables
 
+Secrets can come from a file instead (Docker or Compose secrets, for example `/run/secrets/…`): add `_FILE` to the name and give the file's path, for `ADMIN_PASSWORD`, `ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `SECRET_KEY` and `ABUSEIPDB_API_KEY`. The value then stays out of `docker inspect` and Portainer. The panel must be able to read the file, and an empty file stops it with an error.
+
 | Variable | Default | Description |
 |---|---|---|
 | `ADMIN_USER` | `admin` | Admin user name. |
 | `ADMIN_PASSWORD` | – | Admin password in plain text. |
 | `ADMIN_PASSWORD_HASH` | – | Admin password as an argon2id hash (takes precedence). In compose YAML write every `$` as `$$`. |
-| `ADMIN_PASSWORD_HASH_FILE` | – | File containing the hash (no `$` escaping needed). |
+| `ADMIN_PASSWORD_HASH_FILE` | – | File containing the hash (no `$` escaping needed). The same `_FILE` form works for the other secrets, see above. |
 | `ADMIN_TOTP_SECRET` | – | Base32 TOTP secret: password sign-in then asks for a 6-digit code. Generate it on the Security page. |
 | `ADMIN_RP_ID` / `ADMIN_ORIGIN` | – | Passkeys: your domain and its https origin. |
 | `ADMIN_PASSKEY_ONLY` | `false` | Turn password sign-in off while a trusted passkey exists. |

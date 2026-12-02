@@ -3,6 +3,17 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Added
+- Secrets from files: ADMIN_PASSWORD, ADMIN_TOTP_SECRET, SECRET_KEY and ABUSEIPDB_API_KEY can be given as
+  X_FILE (for example a Docker or Compose secret under /run/secrets), as ADMIN_PASSWORD_HASH_FILE already
+  could. An unreadable or empty file stops the panel with a clear message.
+
+### Fixed
+- A configuration error at start-up (missing password, invalid TOTP secret, bad secret file) now stops the
+  container with the message, instead of the web server restarting the app twice a second forever.
+
 ## 2026.12.02-2026
 
 ### Changed

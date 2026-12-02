@@ -21,9 +21,11 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
+from secretenv import secret_env
+
 GEOIP_DB = os.environ.get("GEOIP_DB", "/opt/geoip/dbip-country-lite.mmdb")
 LOOKUP = os.environ.get("ABUSEIPDB_LOOKUP", "on").strip().lower() not in ("off", "false", "0", "no")
-ENV_KEY = os.environ.get("ABUSEIPDB_API_KEY", "").strip()
+ENV_KEY = secret_env("ABUSEIPDB_API_KEY").strip()     # or ABUSEIPDB_API_KEY_FILE
 try:
     CACHE_SECONDS = max(1, int(os.environ.get("ABUSEIPDB_CACHE_HOURS", "24"))) * 3600
 except ValueError:

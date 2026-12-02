@@ -91,11 +91,30 @@ else
 fi
 
 echo "Starting $IMAGE ($MODE)"
+# Secrets: as files under /run/secrets (X_FILE) in proxy mode, as plain variables in socket mode, so both
+# ways are tested. An empty secret file must stop the panel rather than fall back to a random key.
+SECRETS="$WORK/secrets"; mkdir -p "$SECRETS"
+printf '%s\n' "$ADMIN_PW" > "$SECRETS/admin_password"
+printf '%s\n' "$TOTP_SECRET" > "$SECRETS/admin_totp_secret"
+openssl rand -hex 32 > "$SECRETS/secret_key"
+: > "$SECRETS/empty"
+if [ "$MODE" = proxy ]; then
+  SECRET_ARGS=(-v "$(winpath "$SECRETS"):/run/secrets:ro" -e ADMIN_PASSWORD_FILE=/run/secrets/admin_password
+               -e ADMIN_TOTP_SECRET_FILE=/run/secrets/admin_totp_secret -e SECRET_KEY_FILE=/run/secrets/secret_key)
+  # must exit by itself (gunicorn's "failed to boot"), not restart the app forever: give it 60 s at most
+  out="$(MSYS_NO_PATHCONV=1 timeout 60 docker run --rm --name "$NAME-bad" -v "$(winpath "$SECRETS"):/run/secrets:ro" -e ADMIN_PASSWORD=x \
+         -e SECRET_KEY_FILE=/run/secrets/empty -e FAIL2BAN_CONTAINER=none "$IMAGE" 2>&1)"; code=$?
+  docker rm -f "$NAME-bad" >/dev/null 2>&1
+  check "an empty secret file stops the panel with a clear message" grep -q "SECRET_KEY_FILE .* is empty" <<<"$out"
+  check "...and the container exits instead of restarting the app (exit $code)" [ "$code" -ne 0 -a "$code" -ne 124 ]
+else
+  SECRET_ARGS=(-e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" -e SECRET_KEY="$(openssl rand -hex 32)")
+fi
+
 # Hardened as recommended in docker-compose.yml: read-only, a small /tmp in memory, no capabilities.
 docker run -d --name "$NAME" -p "127.0.0.1:${PORT}:8080" --user 0:0 \
   --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges:true --memory 256m \
-  -e ADMIN_USER=admin -e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" \
-  -e SECRET_KEY="$(openssl rand -hex 32)" \
+  -e ADMIN_USER=admin "${SECRET_ARGS[@]}" \
   -e TZ=Asia/Jerusalem -e FAIL2BAN_CONTAINER="$F2B" -e PUBLIC_IP_URL=off -e UPDATE_CHECK=off \
   "${DOCKER_ACCESS[@]}" \
   -v "$(winpath "$DATA"):/data" -v "$(winpath "$LOGS"):/log:ro" -v "$(winpath "$ADMIN"):/admin" \

@@ -30,6 +30,7 @@ from flask import (Flask, abort, flash, g, has_request_context, jsonify, make_re
 import f2b
 import ipinfo
 from f2b import F2BError
+from secretenv import secret_env, stop
 
 try:  # QR codes for TOTP setup; optional (the secret can always be typed in by hand)
     import segno
@@ -111,9 +112,9 @@ def valid_totp_secret(secret):
         return False
 
 
-TOTP_SECRET = _norm_secret(os.environ.get("ADMIN_TOTP_SECRET", ""))
+TOTP_SECRET = _norm_secret(secret_env("ADMIN_TOTP_SECRET"))
 if TOTP_SECRET and not valid_totp_secret(TOTP_SECRET):
-    raise SystemExit("ADMIN_TOTP_SECRET is not a valid base32 secret (at least 16 characters, A-Z and 2-7). "
+    stop("ADMIN_TOTP_SECRET is not a valid base32 secret (at least 16 characters, A-Z and 2-7). "
                      "Generate one on the Security page, or remove the variable.")
 
 
@@ -150,20 +151,13 @@ def totp_uri(secret):
             f"&issuer={issuer}&algorithm=SHA1&digits=6&period=30")
 
 
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
-ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
-_hash_file = os.environ.get("ADMIN_PASSWORD_HASH_FILE", "")
-if _hash_file:
-    try:
-        with open(_hash_file, encoding="utf-8") as _fh:
-            ADMIN_PASSWORD_HASH = _fh.read().strip()
-    except OSError as _e:
-        raise SystemExit(f"Cannot read ADMIN_PASSWORD_HASH_FILE {_hash_file!r}: {_e}")
+ADMIN_PASSWORD = secret_env("ADMIN_PASSWORD")
+ADMIN_PASSWORD_HASH = secret_env("ADMIN_PASSWORD_HASH")       # or ADMIN_PASSWORD_HASH_FILE (no $$ escaping needed)
 if ADMIN_PASSWORD_HASH and not ADMIN_PASSWORD_HASH.startswith("$argon2"):
-    raise SystemExit("ADMIN_PASSWORD_HASH does not look like an argon2 hash "
+    stop("ADMIN_PASSWORD_HASH does not look like an argon2 hash "
                      "(did compose mangle the '$' signs? use ADMIN_PASSWORD_HASH_FILE).")
 if not (ADMIN_PASSWORD or ADMIN_PASSWORD_HASH):
-    raise SystemExit("Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (argon2id) to protect this UI.")
+    stop("Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (argon2id) to protect this UI.")
 
 ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, salt_len=16)
 
@@ -181,8 +175,9 @@ try:
 except ValueError:
     IDLE_TIMEOUT = 30 * 60
 
+_SECRET_KEY = secret_env("SECRET_KEY")     # or SECRET_KEY_FILE
 app.config.update(
-    SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+    SECRET_KEY=_SECRET_KEY or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
@@ -857,7 +852,7 @@ def save_passkeys(items):
 
 # Each passkey entry is signed with a key derived from SECRET_KEY (which lives in the compose file), so
 # someone who can only write the admin folder can't add a passkey of their own.
-PASSKEY_SIGNING = bool(os.environ.get("SECRET_KEY"))
+PASSKEY_SIGNING = bool(_SECRET_KEY)
 _PK_KEY = hmac.new(app.config["SECRET_KEY"].encode(), b"fail2ban-admin passkey signing v1", hashlib.sha256).digest()
 _PK_SIGNED_FIELDS = ("id", "public_key", "name", "created")
 
