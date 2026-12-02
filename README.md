@@ -163,7 +163,14 @@ existing files and new jail files only need a reload.
 - The Tecnativa docker-socket-proxy isn't a good fit: allowing `exec` there means allowing every POST, including
   creating containers. wollomatic/socket-proxy filters each request path by regex instead.
 - Action files often hold API keys. They're blurred on screen; exports and backups contain them in clear text.
+  Keep the admin folder private to the panel's user (`chmod 700`), and treat export zips as secrets.
 - The panel doesn't need root: see the next section.
+- The example compose file runs the panel read-only, with a small in-memory `/tmp`, no Linux capabilities,
+  `no-new-privileges` and a 256 MB memory limit; the smoke test runs the image exactly like that.
+- Behind a reverse proxy, set `TRUST_PROXY=1` (one proxy) so the sign-in lockout and the admin log see each
+  visitor's own address rather than the proxy's. Only do this when the proxy is the only way in.
+- Once a passkey works, `ADMIN_PASSKEY_ONLY=true` turns password sign-in off (it comes back by itself if no
+  trusted passkey is left).
 
 ## Running as a normal user
 

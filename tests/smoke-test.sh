@@ -91,7 +91,9 @@ else
 fi
 
 echo "Starting $IMAGE ($MODE)"
+# Hardened as recommended in docker-compose.yml: read-only, a small /tmp in memory, no capabilities.
 docker run -d --name "$NAME" -p "127.0.0.1:${PORT}:8080" --user 0:0 \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m --cap-drop ALL --security-opt no-new-privileges:true --memory 256m \
   -e ADMIN_USER=admin -e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" \
   -e SECRET_KEY="$(openssl rand -hex 32)" \
   -e TZ=Asia/Jerusalem -e FAIL2BAN_CONTAINER="$F2B" -e PUBLIC_IP_URL=off -e UPDATE_CHECK=off \

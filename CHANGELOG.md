@@ -3,6 +3,14 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- docker-compose.yml runs the panel hardened: read-only, a 64 MB in-memory /tmp, all capabilities dropped,
+  no-new-privileges and a 256 MB memory limit. The smoke test now runs every build exactly like that.
+- README security notes: TRUST_PROXY behind a reverse proxy, ADMIN_PASSKEY_ONLY, and keeping the admin
+  folder private.
+
 ## 2026.12.02-1910
 
 ### Added

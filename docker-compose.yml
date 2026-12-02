@@ -46,6 +46,14 @@ services:
       - "127.0.0.1:8081:8080"             # put it behind a TLS reverse proxy; don't expose it to the internet
     # a user and group that can write Fail2ban's folders and ./admin (PUID/PGID in .env; root when unset)
     user: "${PUID:-0}:${PGID:-0}"
+    # Hardening (the smoke test runs the image exactly like this): the image can't be changed at runtime, temporary
+    # files (configuration check, filter tester) live in a small in-memory /tmp, and no Linux capabilities.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256M
     networks: [default, docker-proxy]     # default: internet for the public-IP lookup; docker-proxy: the proxy
     environment:
       DOCKER_HOST: tcp://socket-proxy:2375
