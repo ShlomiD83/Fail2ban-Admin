@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.02-1910
 
 ### Added
 - Installable as an app: a web app manifest (name, icons, theme colour, display standalone, scope /), so
