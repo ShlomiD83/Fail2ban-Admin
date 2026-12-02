@@ -63,6 +63,12 @@ services:
       ADMIN_USER: admin
       ADMIN_PASSWORD: "change-me-now"     # better: ADMIN_PASSWORD_HASH with every $ doubled ($$), see README
       SECRET_KEY: "generate-with-openssl-rand-hex-32"
+      # Or keep the secrets out of this file (recommended, see "Secrets in files" in the README): delete the
+      # ADMIN_PASSWORD and SECRET_KEY lines above, then uncomment these, the secrets: line under environment,
+      # and the secrets: block at the end of this file.
+      # ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
+      # SECRET_KEY_FILE: /run/secrets/secret_key
+      # ADMIN_TOTP_SECRET_FILE: /run/secrets/admin_totp_secret   # only with TOTP
       COOKIE_SECURE: "true"               # "false" only for plain-HTTP testing
       TZ: UTC                             # e.g. Asia/Jerusalem
 
@@ -75,6 +81,8 @@ services:
       # --- optional ---
       # PUBLIC_IP_URL: "off"                       # don't look up the server's public IP for the dashboard
       # TRUST_PROXY: "1"                           # behind a reverse proxy that is the only way in
+    # With the _FILE lines above. Indented like environment: and volumes:, NOT inside environment:
+    # secrets: [admin_password_hash, secret_key, admin_totp_secret]
     volumes:
       # Fail2ban's configuration folder: the folder mounted as /data in the crazymax/fail2ban container
       - ${FAIL2BAN_DATA}:/data
@@ -87,3 +95,13 @@ services:
 networks:
   docker-proxy:
     internal: true                        # no internet, nothing else on it: just the admin app and the proxy
+
+# Secrets in files (see the README): each file holds one value, is owned by the panel's user (PUID) and has mode
+# 600. Docker mounts them at /run/secrets/<name>. Uncomment together with the lines in the service above.
+# secrets:
+#   admin_password_hash:
+#     file: ./secrets/admin_password_hash
+#   secret_key:
+#     file: ./secrets/secret_key
+#   admin_totp_secret:
+#     file: ./secrets/admin_totp_secret

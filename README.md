@@ -122,7 +122,7 @@ existing files and new jail files only need a reload.
 
 ## Environment variables
 
-Secrets can come from a file instead (Docker or Compose secrets, for example `/run/secrets/…`): add `_FILE` to the name and give the file's path, for `ADMIN_PASSWORD`, `ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `SECRET_KEY` and `ABUSEIPDB_API_KEY`. The value then stays out of `docker inspect` and Portainer. The panel must be able to read the file, and an empty file stops it with an error.
+Secrets can come from a file instead (Docker or Compose secrets, for example `/run/secrets/…`): add `_FILE` to the name and give the file's path, for `ADMIN_PASSWORD`, `ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `SECRET_KEY` and `ABUSEIPDB_API_KEY`. The value then stays out of `docker inspect` and Portainer. The panel must be able to read the file, and an empty file stops it with an error. Step by step: [Secrets in files](#secrets-in-files).
 
 | Variable | Default | Description |
 |---|---|---|
@@ -192,6 +192,59 @@ Check the folders: `ls -ldn /path/to/fail2ban/data/jail.d /path/to/fail2ban/data
 Then give the panel's own folder to that user: `mkdir -p admin && sudo chown <PUID>:<PGID> admin`.
 
 If a save fails with "Permission denied", the panel names the folder it couldn't write.
+
+## Secrets in files
+
+By default the password, `SECRET_KEY` and TOTP secret sit in the compose file, where anyone who can read the
+stack (or run `docker inspect`) sees them. Each secret can instead live in its own file that only the panel's
+user can read. Docker mounts the files at `/run/secrets/<name>`, and the panel reads them through the `_FILE`
+form of each setting (`ADMIN_PASSWORD_HASH_FILE`, `SECRET_KEY_FILE`, `ADMIN_TOTP_SECRET_FILE`,
+`ADMIN_PASSWORD_FILE`, `ABUSEIPDB_API_KEY_FILE`). This works with plain Docker Compose and Portainer; no Swarm
+is needed.
+
+1. **Create the files**, one value per file, next to the compose file (`<PUID>`/`<PGID>` as in `.env`). `read -rs`
+   keeps the value off the screen and out of the shell history:
+
+   ```sh
+   mkdir -p secrets
+   read -rs v && printf '%s\n' "$v" > secrets/admin_password_hash; unset v   # the argon2 hash, single $ signs
+   openssl rand -hex 32 > secrets/secret_key                                   # or your current SECRET_KEY
+   read -rs v && printf '%s\n' "$v" > secrets/admin_totp_secret; unset v      # only if you use TOTP
+   sudo chown -R <PUID>:<PGID> secrets && chmod 700 secrets && chmod 600 secrets/*
+   ```
+
+   In a file the hash keeps its **single** `$` signs (`$argon2id$v=19$...`), unlike in the compose file.
+   If you already use passkeys, put your **current** `SECRET_KEY` in the file rather than a new one: it signs
+   the stored passkeys, and a different key makes them untrusted.
+
+2. **Edit the compose file** (the example `docker-compose.yml` has all three parts, commented out):
+
+   ```yaml
+   services:
+     fail2ban-admin:
+       environment:
+         # instead of ADMIN_PASSWORD / ADMIN_PASSWORD_HASH, SECRET_KEY and ADMIN_TOTP_SECRET:
+         ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
+         SECRET_KEY_FILE: /run/secrets/secret_key
+         ADMIN_TOTP_SECRET_FILE: /run/secrets/admin_totp_secret
+       secrets: [admin_password_hash, secret_key, admin_totp_secret]   # beside environment:, not inside it
+
+   secrets:                                                            # top level, beside services:
+     admin_password_hash:
+       file: ./secrets/admin_password_hash
+     secret_key:
+       file: ./secrets/secret_key
+     admin_totp_secret:
+       file: ./secrets/admin_totp_secret
+   ```
+
+3. **Recreate the container** (`docker compose up -d`, or Update the stack in Portainer) and check that no value
+   is left in its settings: `docker inspect fail2ban-admin --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -iE 'secret|password'`
+   should list only the `..._FILE=/run/secrets/...` lines.
+
+If a file can't be read (wrong owner or mode) or is empty, the panel stops at start-up and says which file, for
+example `Cannot read SECRET_KEY_FILE '/run/secrets/secret_key': Permission denied`: see `docker logs fail2ban-admin`.
+If both a setting and its `_FILE` are set, the file wins and a warning is logged.
 
 ## Development
 

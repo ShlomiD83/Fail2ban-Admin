@@ -3,6 +3,12 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- README: a "Secrets in files" section (creating the files, the compose secrets block, checking with docker
+  inspect), and the example docker-compose.yml shows the option, commented out.
+
 ## 2026.12.02-2108
 
 ### Added
