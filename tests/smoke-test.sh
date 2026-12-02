@@ -145,6 +145,9 @@ totp_wrong() { local c; c="$(totp_now)"; printf '%06d' $(( (10#$c + 500000) % 10
 echo "Sign-in"
 get /jails
 check "signed-out pages redirect to sign-in" body_has 'name="password"'
+check "the sign-in page links the app manifest" body_has 'rel="manifest"'
+get /static/manifest.json
+check "the app manifest is served without signing in and opens in its own window" body_has '"display": "standalone"'
 get /login; T="$(csrf)"
 post /login --data-urlencode "csrf=$T" -d username=admin --data-urlencode "password=wrong-password"
 check "wrong password is refused" body_has "Invalid credentials"

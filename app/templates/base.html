@@ -8,6 +8,10 @@
 <title>{% block title %}Fail2ban Admin{% endblock %}</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='f2b-icon.svg', v=4) }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png', v=4) }}">
+{# installable as an app in its own window (Chrome, Edge, Android); the title bar follows the theme #}
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json', v=1) }}">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#18181b">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b">
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {%- set f2b_starting = st is defined and st.starting is not none %}
 {%- set restart_watch = request.args.get('restarting') %}

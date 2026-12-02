@@ -3,6 +3,13 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Added
+- Installable as an app: a web app manifest (name, icons, theme colour, display standalone, scope /), so
+  Chrome and Edge on desktop and Android open the installed panel in its own window instead of a browser tab
+  with an address bar. The title bar follows the light or dark theme. Reinstall an existing shortcut to get it.
+
 ## 2026.12.01-0746
 
 ### Changed

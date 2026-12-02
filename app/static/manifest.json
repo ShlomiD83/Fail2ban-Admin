@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Fail2ban Admin",
+  "short_name": "Fail2ban",
+  "description": "Self-hosted web panel for Fail2ban: jails, filters, bans and unbans.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#18181b",
+  "background_color": "#18181b",
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
