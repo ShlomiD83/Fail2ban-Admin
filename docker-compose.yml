@@ -69,7 +69,7 @@ services:
       # ADMIN_PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
       # SECRET_KEY_FILE: /run/secrets/secret_key
       # ADMIN_TOTP_SECRET_FILE: /run/secrets/admin_totp_secret   # only with TOTP
-      COOKIE_SECURE: "true"               # "false" only for plain-HTTP testing
+      COOKIE_SECURE: "true"               # the default; "false" only for plain http on a trusted network
       TZ: UTC                             # e.g. Asia/Jerusalem
 
       # --- optional: second step and passkeys ---

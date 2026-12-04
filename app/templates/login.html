@@ -6,6 +6,9 @@
   <h1 style="margin:0">Fail2ban Admin</h1>
   <div class="muted">Sign in to manage jails, filters and bans</div>
 </div>
+{% if cookie_secure %}
+<div class="flash warn" data-http-note role="alert" hidden>This page is open over plain <code>http</code>, so your browser won't keep the sign-in cookie and signing in will fail. Open it over <code>https</code>, or, on a trusted local network only, set <code>COOKIE_SECURE=false</code> on the container.</div>
+{% endif %}
 <div class="card accent" data-csrf="{{ csrf_token() }}">
   {% if password_ok %}
   <form method="post">

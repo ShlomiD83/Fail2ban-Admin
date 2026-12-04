@@ -218,6 +218,13 @@ function addClose(el) {
   b.addEventListener("click", function () { fadeOut(el, 0); });
   el.appendChild(b);
 }
+// Sign-in page: with a Secure cookie, plain http only works on this computer itself (browsers treat localhost
+// as secure), so say so instead of letting the sign-in fail without a reason.
+document.addEventListener("DOMContentLoaded", function () {
+  var note = document.querySelector("[data-http-note]");
+  var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /\.localhost$/.test(location.hostname);
+  if (note && location.protocol === "http:" && !local) note.hidden = false;
+});
 document.addEventListener("DOMContentLoaded", function () {
   // only one-time messages (data-flash); permanent notices about a state that needs fixing stay put
   document.querySelectorAll(".flash[data-flash]").forEach(function (el) {

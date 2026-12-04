@@ -118,8 +118,11 @@ if [ "$MODE" = proxy ]; then
     -e ADMIN_PASSWORD=change-me-now -e SECRET_KEY="$(openssl rand -hex 32)"
   refuses "the example SECRET_KEY from docker-compose.yml is refused" "SECRET_KEY is still the example value" \
     -e ADMIN_PASSWORD=x -e SECRET_KEY=generate-with-openssl-rand-hex-32
+  refuses "passkeys without SECRET_KEY are refused" "Passkeys are on .* but SECRET_KEY is not" \
+    -e ADMIN_PASSWORD=x -e ADMIN_RP_ID=f2b.example.com -e ADMIN_ORIGIN=https://f2b.example.com
 else
-  SECRET_ARGS=(-e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" -e SECRET_KEY="$(openssl rand -hex 32)")
+  SECRET_ARGS=(-e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" -e SECRET_KEY="$(openssl rand -hex 32)"
+               -e COOKIE_SECURE=false)   # proxy mode keeps the default (true): browsers and curl allow it on 127.0.0.1
 fi
 
 # Hardened as recommended in docker-compose.yml: read-only, a small /tmp in memory, no capabilities.
@@ -175,8 +178,19 @@ print('%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000))"
 totp_wrong() { local c; c="$(totp_now)"; printf '%06d' $(( (10#$c + 500000) % 1000000 )); }   # never the right one
 
 echo "Sign-in"
+curl -s -D "$WORK/headers" -o /dev/null "$B/login"
+if [ "$MODE" = proxy ]; then
+  check "the session cookie is Secure by default" grep -qi '^set-cookie: session=.*; secure' "$WORK/headers"
+else
+  check "COOKIE_SECURE=false sends the cookie over plain http" bash -c "grep -qi '^set-cookie: session=' '$WORK/headers' && ! grep -qi '^set-cookie: session=.*; secure' '$WORK/headers'"
+fi
 get /jails
 check "signed-out pages redirect to sign-in" body_has 'name="password"'
+if [ "$MODE" = proxy ]; then
+  check "the sign-in page carries the plain-http note (shown by app.js off localhost)" body_has 'data-http-note'
+else
+  check "no plain-http note when COOKIE_SECURE=false" bash -c "! grep -q 'data-http-note' '$WORK/body'"
+fi
 check "the sign-in page links the app manifest" body_has 'rel="manifest"'
 get /static/manifest.json
 check "the app manifest is served without signing in and opens in its own window" body_has '"display": "standalone"'

@@ -193,16 +193,39 @@ _SECRET_KEY = secret_env("SECRET_KEY")     # or SECRET_KEY_FILE
 if is_placeholder(_SECRET_KEY):
     stop("SECRET_KEY is still the example value, which anyone can read; with it a signed-in session can be forged. "
          "Generate your own: openssl rand -hex 32")
+if PASSKEYS_ENABLED and not _SECRET_KEY:
+    # passkey entries are signed with a key derived from SECRET_KEY; without it anyone who can write the admin
+    # folder could add a passkey of their own (and every restart signs everyone out)
+    stop("Passkeys are on (ADMIN_RP_ID is set) but SECRET_KEY is not. Set SECRET_KEY (or SECRET_KEY_FILE) to "
+         "your own value: openssl rand -hex 32")
+# On unless COOKIE_SECURE=false, which is only for plain http on a trusted network.
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false"
 app.config.update(
     SECRET_KEY=_SECRET_KEY or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
+    SESSION_COOKIE_SECURE=COOKIE_SECURE,
     PERMANENT_SESSION_LIFETIME=max(3600, IDLE_TIMEOUT + 300),
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,
 )
 
 _failed = {}  # ip -> (count, first_ts)
+_FAIL_WINDOW = 900
+_FAILED_MAX = 10_000
+
+
+def _record_failure(ip, count, first):
+    """Count one more failed sign-in for ip. Entries past the lockout window are dropped and the table is capped,
+    so addresses that fail once and never come back don't pile up."""
+    now = time.time()
+    if len(_failed) >= 100:
+        for k, (_, t) in list(_failed.items()):   # a copy: other threads may sign in meanwhile
+            if now - t > _FAIL_WINDOW:
+                _failed.pop(k, None)
+        while len(_failed) >= _FAILED_MAX:
+            oldest = min(list(_failed.items()), key=lambda kv: kv[1][1])[0]
+            _failed.pop(oldest, None)
+    _failed[ip] = (count + 1, first)
 
 
 # ---------- helpers ----------
@@ -900,12 +923,13 @@ def password_login_allowed():
 
 
 def login_ctx():
-    return dict(show_passkey=PASSKEYS_ENABLED and bool(trusted_passkeys()), password_ok=password_login_allowed())
+    return dict(show_passkey=PASSKEYS_ENABLED and bool(trusted_passkeys()), password_ok=password_login_allowed(),
+                cookie_secure=COOKIE_SECURE)
 
 
 def _limited(ip):
     count, first = _failed.get(ip, (0, time.time()))
-    if time.time() - first > 900:
+    if time.time() - first > _FAIL_WINDOW:
         count, first = 0, time.time()
     return count, first
 
@@ -923,7 +947,7 @@ def login():
         if count >= 5:
             if count == 5:
                 audit("Sign-in blocked", "", "too many failed attempts from this IP")
-                _failed[ip] = (count + 1, first)
+                _record_failure(ip, count, first)
             flash("Too many failed attempts. Try again in 15 minutes.", "error")
             return render_template("login.html", **login_ctx()), 429
         u, p = request.form.get("username", ""), request.form.get("password", "")
@@ -937,7 +961,7 @@ def login():
             session.permanent = True
             audit("Signed in")
             return redirect(url_for("dashboard"))
-        _failed[ip] = (count + 1, first)
+        _record_failure(ip, count, first)
         audit("Sign-in failed", u[:64], "wrong user name or password")
         flash("Invalid credentials.", "error")
     return render_template("login.html", **login_ctx())
@@ -965,7 +989,7 @@ def login_totp():
             session.permanent = True
             audit("Signed in")
             return redirect(url_for("dashboard"))
-        _failed[ip] = (count + 1, first)
+        _record_failure(ip, count, first)
         audit("Sign-in failed", ADMIN_USER, "wrong TOTP code")
         flash("That code didn't work. Check the code and your phone's clock.", "error")
     return render_template("login_totp.html")
@@ -1143,7 +1167,7 @@ def pk_login_verify():
         except Exception:
             verified = None
     if not verified:
-        _failed[ip] = (count + 1, first)
+        _record_failure(ip, count, first)
         audit("Sign-in failed", ADMIN_USER, "passkey not accepted")
         return _pk_error("Passkey sign-in failed.", 401)
     pk["sign_count"] = verified.new_sign_count
@@ -2289,6 +2313,9 @@ def import_zip():
     changes, passkeys = {}, None
     # Unpacked size caps, so a crafted zip can't fill memory. zipfile stops reading an entry at its declared size,
     # so checking file_size is enough; the total covers many small files.
+    if len(z.infolist()) > 5000:
+        flash("Not imported: the zip holds more than 5,000 entries, which is far more than an export.", "error")
+        return back
     total = sum(i.file_size for i in z.infolist() if not i.is_dir())
     if total > 50_000_000:
         flash("Not imported: the zip unpacks to more than 50 MB, which is far more than an export.", "error")

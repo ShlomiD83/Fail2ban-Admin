@@ -131,11 +131,11 @@ Secrets can come from a file instead (Docker or Compose secrets, for example `/r
 | `ADMIN_PASSWORD_HASH` | – | Admin password as an argon2id hash (takes precedence). In compose YAML write every `$` as `$$`. |
 | `ADMIN_PASSWORD_HASH_FILE` | – | File containing the hash (no `$` escaping needed). The same `_FILE` form works for the other secrets, see above. |
 | `ADMIN_TOTP_SECRET` | – | Base32 TOTP secret: password sign-in then asks for a 6-digit code. Generate it on the Security page. |
-| `ADMIN_RP_ID` / `ADMIN_ORIGIN` | – | Passkeys: your domain and its https origin. |
+| `ADMIN_RP_ID` / `ADMIN_ORIGIN` | – | Passkeys: your domain and its https origin. Needs `SECRET_KEY`. |
 | `ADMIN_PASSKEY_ONLY` | `false` | Turn password sign-in off while a trusted passkey exists. |
 | `ADMIN_IDLE_TIMEOUT` | `30` | Minutes without activity before signing out; `0` turns it off. |
-| `SECRET_KEY` | random per start | Signs the session cookie and the stored passkeys. **Set it.** |
-| `COOKIE_SECURE` | `false` | `true` when served over HTTPS. |
+| `SECRET_KEY` | random per start | Signs the session cookie and the stored passkeys. **Set it** (required with passkeys). |
+| `COOKIE_SECURE` | `true` | The session cookie is sent over HTTPS only. Set `false` only to use plain `http://` on a trusted local network; the sign-in page warns when this is needed. |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front, to use the real client address. Only when the proxy is the only way in. |
 | `TZ` | `UTC` | Time zone for times and backup names. |
 | `FAIL2BAN_CONTAINER` | `fail2ban` | Name of the Fail2ban container. Set in `.env`, so the proxy rules use the same name. |
@@ -160,8 +160,10 @@ Secrets can come from a file instead (Docker or Compose secrets, for example `/r
 
 - **Use the socket proxy** (see [Docker access](#docker-access)): the Docker socket itself is root on the host.
 - Even through the proxy, `exec` into the Fail2ban container is powerful: that container runs as root with
-  `NET_ADMIN` on the host network, and Fail2ban's own actions run shell commands. Keep the UI behind HTTPS and a
-  strong login (TOTP or passkeys), and don't expose it to the internet directly.
+  `NET_ADMIN` on the host network, and Fail2ban's own actions run shell commands. **Whoever signs in to the
+  panel, or gets past its sign-in, can run any command as root in the Fail2ban container**, and from there
+  change the host's firewall. Treat the panel's login like a root login on that host: keep the UI behind HTTPS
+  and a strong login (TOTP or passkeys), and don't expose it to the internet directly.
 - The Tecnativa docker-socket-proxy isn't a good fit: allowing `exec` there means allowing every POST, including
   creating containers. wollomatic/socket-proxy filters each request path by regex instead.
 - Action files often hold API keys. They're blurred on screen; exports and backups contain them in clear text.

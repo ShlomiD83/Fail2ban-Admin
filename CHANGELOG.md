@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.04-1419
 
 ### Security
 - The panel refuses to start with the example compose file's placeholders: ADMIN_PASSWORD "change-me-now"
@@ -12,6 +12,13 @@ entries are headed by build date rather than by version.
 - Import refuses a zip that unpacks to more than 50 MB, or whose admin passkeys file is over 2 MB, so a
   crafted zip can't use up the panel's memory.
 - The content security policy adds `frame-ancestors 'none'`, `base-uri 'self'` and `form-action 'self'`.
+- **COOKIE_SECURE now defaults to true**: the session cookie is sent over HTTPS only. If you open the panel
+  over plain `http://` from another machine, set `COOKIE_SECURE=false`; the sign-in page says so when needed.
+- With passkeys on (ADMIN_RP_ID set), the panel refuses to start without SECRET_KEY, which signs the stored
+  passkeys.
+- Failed sign-in counts are dropped after the 15-minute window and capped at 10,000 addresses.
+- Import refuses a zip with more than 5,000 entries.
+- README: signing in to the panel equals running commands as root in the Fail2ban container.
 
 ### Changed
 - README: a "Secrets in files" section (creating the files, the compose secrets block, checking with docker
