@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.04-1456
 
 ### Security
 - Signing out ends every session, not only the current browser's. The session lives in a signed cookie, so a
