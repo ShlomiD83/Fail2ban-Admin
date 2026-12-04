@@ -314,6 +314,26 @@ check "restart: Fail2ban comes back" [ "$up" = 1 ]
 get /activity
 check "the admin log records the actions" bash -c "grep -q 'Banned' '$WORK/body' && grep -q 'File saved' '$WORK/body' && grep -q 'Restarted' '$WORK/body'"
 
+
+echo "Sign-out"
+# a copy of the signed-in cookie taken earlier (another browser, a stolen copy) must stop working at sign-out
+cp "$JAR" "$WORK/stolen"
+stolen() { curl -s -L -b "$WORK/stolen" -o "$WORK/b3" "$B/jails"; }
+stolen
+check "before sign-out, a copy of the session cookie works" bash -c "! grep -q 'name=\"password\"' '$WORK/b3'"
+get /jails; T="$(csrf)"
+post /logout -d csrf="$T"
+check "sign-out lands on the sign-in page" body_has 'name="password"'
+stolen
+check "after sign-out, the copy of the session cookie is refused too" grep -q 'name="password"' "$WORK/b3"
+docker restart "$NAME" >/dev/null
+up=0
+for _ in $(seq 1 40); do
+  if curl -fs "$B/healthz" >/dev/null 2>&1; then up=1; break; fi
+  sleep 0.5
+done
+stolen
+check "...and still after a restart of the panel" bash -c "[ $up = 1 ] && grep -q 'name=\"password\"' '$WORK/b3'"
 echo
 echo "$PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

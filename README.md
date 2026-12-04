@@ -175,6 +175,8 @@ Secrets can come from a file instead (Docker or Compose secrets, for example `/r
   visitor's own address rather than the proxy's. Only do this when the proxy is the only way in.
 - Once a passkey works, `ADMIN_PASSKEY_ONLY=true` turns password sign-in off (it comes back by itself if no
   trusted passkey is left).
+- Signing out ends every session, on every device: the panel records the time (in `admin/signed-out-at`) and
+  refuses sessions that began before it, so a copy of the session cookie stops working too.
 
 ## Running as a normal user
 

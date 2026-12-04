@@ -275,6 +275,41 @@ def too_large(e):
     return redirect(url_for("backups") if session.get("auth") else url_for("login"))
 
 
+# Signing out ends every session, not only this browser's: the session lives in a signed cookie, so a copy taken
+# earlier would otherwise keep working until it times out. Sign-out records the time here (and in the admin
+# folder, so it survives a restart); sessions that began before it are refused.
+SIGNED_OUT_FILE = os.path.join(ADMIN_DIR, "signed-out-at")
+
+
+def _read_signed_out_at():
+    try:
+        with open(SIGNED_OUT_FILE, encoding="utf-8") as fh:
+            return float(fh.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0.0
+
+
+_signed_out_at = _read_signed_out_at()
+
+
+def end_all_sessions():
+    global _signed_out_at
+    _signed_out_at = time.time()
+    tmp = SIGNED_OUT_FILE + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(repr(_signed_out_at))
+        os.replace(tmp, SIGNED_OUT_FILE)
+    except OSError as e:   # still ended in memory until the next restart
+        print(f"warning: can't record the sign-out in {SIGNED_OUT_FILE}: {e}", file=sys.stderr, flush=True)
+
+
+@app.before_request
+def ended_sessions():
+    if session.get("auth") and (session.get("since") or 0) <= _signed_out_at:
+        session.clear()   # then treated like any signed-out visit
+
+
 @app.before_request
 def idle_sign_out():
     if not (IDLE_TIMEOUT and session.get("auth")):
@@ -957,7 +992,7 @@ def login():
                 session["pw_ok"] = time.time()
                 return redirect(url_for("login_totp"))
             _failed.pop(ip, None)
-            session.update(auth=True, via="password")
+            session.update(auth=True, since=time.time(), via="password")
             session.permanent = True
             audit("Signed in")
             return redirect(url_for("dashboard"))
@@ -985,7 +1020,7 @@ def login_totp():
         if totp_verify(TOTP_SECRET, request.form.get("code", "")):
             _failed.pop(ip, None)
             session.clear()
-            session.update(auth=True, via="password + TOTP")
+            session.update(auth=True, since=time.time(), via="password + TOTP")
             session.permanent = True
             audit("Signed in")
             return redirect(url_for("dashboard"))
@@ -998,7 +1033,8 @@ def login_totp():
 @app.route("/logout", methods=["POST"])
 def logout():
     if session.get("auth"):
-        audit("Signed out")
+        end_all_sessions()
+        audit("Signed out", "", "every session ended")
     session.clear()
     return redirect(url_for("login"))
 
@@ -1175,7 +1211,7 @@ def pk_login_verify():
     save_passkeys(items)
     _failed.pop(ip, None)
     session.clear()
-    session.update(auth=True, via="passkey: " + pk.get("name", "Passkey"))
+    session.update(auth=True, since=time.time(), via="passkey: " + pk.get("name", "Passkey"))
     session.permanent = True
     audit("Signed in")
     return jsonify(ok=True, next=url_for("dashboard"))
