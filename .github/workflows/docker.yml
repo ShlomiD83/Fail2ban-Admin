@@ -234,8 +234,9 @@ jobs:
     steps:
       # GHCR: also removes untagged leftovers. The action is multi-arch aware, so the platform images and
       # attestations that a kept tag uses stay.
+      # Pinned to a commit: a third-party action that runs with the registry token. Dependabot updates the pin.
       - name: GHCR
-        uses: dataaxiom/ghcr-cleanup-action@v1
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           package: ${{ env.IMAGE_NAME }}

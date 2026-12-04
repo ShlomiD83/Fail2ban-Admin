@@ -23,7 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: peter-evans/dockerhub-description@v5
+      # Pinned to a commit: a third-party action that runs with the Docker Hub token. Dependabot updates the pin.
+      - uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
         with:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
