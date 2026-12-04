@@ -122,7 +122,7 @@ if [ "$MODE" = proxy ]; then
     -e ADMIN_PASSWORD=x -e ADMIN_RP_ID=f2b.example.com -e ADMIN_ORIGIN=https://f2b.example.com
 else
   SECRET_ARGS=(-e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" -e SECRET_KEY="$(openssl rand -hex 32)"
-               -e COOKIE_SECURE=false)   # proxy mode keeps the default (true): browsers and curl allow it on 127.0.0.1
+               -e COOKIE_SECURE=off)   # "off" works like "false"; proxy mode keeps the default (on): browsers and curl allow it on 127.0.0.1
 fi
 
 # Hardened as recommended in docker-compose.yml: read-only, a small /tmp in memory, no capabilities.
@@ -182,14 +182,14 @@ curl -s -D "$WORK/headers" -o /dev/null "$B/login"
 if [ "$MODE" = proxy ]; then
   check "the session cookie is Secure by default" grep -qi '^set-cookie: session=.*; secure' "$WORK/headers"
 else
-  check "COOKIE_SECURE=false sends the cookie over plain http" bash -c "grep -qi '^set-cookie: session=' '$WORK/headers' && ! grep -qi '^set-cookie: session=.*; secure' '$WORK/headers'"
+  check "COOKIE_SECURE=off sends the cookie over plain http" bash -c "grep -qi '^set-cookie: session=' '$WORK/headers' && ! grep -qi '^set-cookie: session=.*; secure' '$WORK/headers'"
 fi
 get /jails
 check "signed-out pages redirect to sign-in" body_has 'name="password"'
 if [ "$MODE" = proxy ]; then
   check "the sign-in page carries the plain-http note (shown by app.js off localhost)" body_has 'data-http-note'
 else
-  check "no plain-http note when COOKIE_SECURE=false" bash -c "! grep -q 'data-http-note' '$WORK/body'"
+  check "no plain-http note when COOKIE_SECURE=off" bash -c "! grep -q 'data-http-note' '$WORK/body'"
 fi
 check "the sign-in page links the app manifest" body_has 'rel="manifest"'
 get /static/manifest.json
@@ -300,6 +300,16 @@ check "export is a zip with the jail file" bash -c "head -c 2 '$WORK/export.zip'
 get /backups; T="$(csrf)"
 post /backups/import -F "csrf=$T" -F "archive=@$(winpath "$WORK/export.zip");type=application/zip"
 check "an export imports back (within the size caps)" body_has "Imported: "
+# a zip with a huge list of tiny entries is refused before it's opened (opening it builds an object per entry)
+docker exec "$NAME" /usr/bin/python -c "import io, sys, zipfile
+b = io.BytesIO()
+with zipfile.ZipFile(b, 'w') as z:
+    for i in range(6000):
+        z.writestr('fail2ban/x/%d' % i, '')
+sys.stdout.buffer.write(b.getvalue())" > "$WORK/many.zip"
+get /backups; T="$(csrf)"
+post /backups/import -F "csrf=$T" -F "archive=@$(winpath "$WORK/many.zip");type=application/zip"
+check "a zip with 6,000 entries is refused before it is opened" body_has "6,000 entries (at most 5,000)"
 curl -s -D "$WORK/headers" -o /dev/null "$B/login"
 check "security headers are sent" bash -c "grep -qi '^referrer-policy: same-origin' '$WORK/headers' && \
   grep -i '^content-security-policy:' '$WORK/headers' | grep -q \"frame-ancestors 'none'\""
@@ -334,6 +344,15 @@ for _ in $(seq 1 40); do
 done
 stolen
 check "...and still after a restart of the panel" bash -c "[ $up = 1 ] && grep -q 'name=\"password\"' '$WORK/b3'"
+curl -s -o /dev/null -w '%{http_code}' -b "$WORK/stolen" -X POST -H "X-CSRF-Token: x" "$B/session/ping" > "$WORK/code"
+check "...and the page's background calls get a quiet 401 (back to sign-in, no error)" grep -qx 401 "$WORK/code"
+# signing in again after a sign-out works (a new TOTP code: each code works once)
+for _ in $(seq 1 35); do [ "$(totp_now)" != "$CODE" ] && break; sleep 1; done
+get /login; T="$(csrf)"
+post /login --data-urlencode "csrf=$T" -d username=admin --data-urlencode "password=$ADMIN_PW"
+T="$(csrf)"
+post /login/totp --data-urlencode "csrf=$T" -d code="$(totp_now)"
+check "signing in again after a sign-out works" body_has "<h1>Dashboard</h1>"
 echo
 echo "$PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

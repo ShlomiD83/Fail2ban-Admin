@@ -3,6 +3,21 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Fixed
+- Signing out now ends sessions by a random value in `admin/session-generation` rather than by the time, so
+  a clock that jumps backwards (a Pi without a real-time clock, before NTP syncs) can no longer refuse every
+  new sign-in. The check also holds with more than one gunicorn worker. Upgrading no longer signs everyone
+  out; if you signed out on 2026.12.04-1456, sessions end once more and `admin/signed-out-at` is removed.
+- A session ended by a sign-out elsewhere goes straight to the sign-in page, like an idle sign-out, instead
+  of showing "session expired" as an error.
+- `COOKIE_SECURE` accepts `0`, `no` and `off` (and `1`, `yes`, `on`) as well as `false` and `true`.
+  2026.12.04-1429 treated anything but `false` as on. An unknown value keeps it on, with a warning in the log.
+- Import checks the zip's entry count and directory size before opening it. Opening the file already
+  builds an object for every entry, so the earlier check came too late to stop a zip with a million tiny
+  entries. Zip64 files are refused (an export never needs it).
+
 ## 2026.12.04-1456
 
 ### Security

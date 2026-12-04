@@ -135,7 +135,7 @@ Secrets can come from a file instead (Docker or Compose secrets, for example `/r
 | `ADMIN_PASSKEY_ONLY` | `false` | Turn password sign-in off while a trusted passkey exists. |
 | `ADMIN_IDLE_TIMEOUT` | `30` | Minutes without activity before signing out; `0` turns it off. |
 | `SECRET_KEY` | random per start | Signs the session cookie and the stored passkeys. **Set it** (required with passkeys). |
-| `COOKIE_SECURE` | `true` | The session cookie is sent over HTTPS only. Set `false` only to use plain `http://` on a trusted local network; the sign-in page warns when this is needed. |
+| `COOKIE_SECURE` | `true` | The session cookie is sent over HTTPS only. Set `false` (or `0`, `no`, `off`) only to use plain `http://` on a trusted local network; the sign-in page warns when this is needed. |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front, to use the real client address. Only when the proxy is the only way in. |
 | `TZ` | `UTC` | Time zone for times and backup names. |
 | `FAIL2BAN_CONTAINER` | `fail2ban` | Name of the Fail2ban container. Set in `.env`, so the proxy rules use the same name. |
@@ -175,8 +175,8 @@ Secrets can come from a file instead (Docker or Compose secrets, for example `/r
   visitor's own address rather than the proxy's. Only do this when the proxy is the only way in.
 - Once a passkey works, `ADMIN_PASSKEY_ONLY=true` turns password sign-in off (it comes back by itself if no
   trusted passkey is left).
-- Signing out ends every session, on every device: the panel records the time (in `admin/signed-out-at`) and
-  refuses sessions that began before it, so a copy of the session cookie stops working too.
+- Signing out ends every session, on every device: each session carries a random value kept in
+  `admin/session-generation`, and signing out replaces it, so a copy of the session cookie stops working too.
 
 ## Running as a normal user
 

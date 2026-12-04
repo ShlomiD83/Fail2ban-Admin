@@ -1,5 +1,6 @@
 """Fail2ban Admin - a small web UI to manage Fail2ban: jails, filters, actions, bans and unbans."""
 import base64
+import contextlib
 import difflib
 import glob
 import hashlib
@@ -198,8 +199,12 @@ if PASSKEYS_ENABLED and not _SECRET_KEY:
     # folder could add a passkey of their own (and every restart signs everyone out)
     stop("Passkeys are on (ADMIN_RP_ID is set) but SECRET_KEY is not. Set SECRET_KEY (or SECRET_KEY_FILE) to "
          "your own value: openssl rand -hex 32")
-# On unless COOKIE_SECURE=false, which is only for plain http on a trusted network.
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").strip().lower() != "false"
+# On unless turned off (false, 0, no or off), which is only for plain http on a trusted network.
+_cookie_secure = os.environ.get("COOKIE_SECURE", "").strip().lower()
+COOKIE_SECURE = _cookie_secure not in ("false", "0", "no", "off")
+if _cookie_secure not in ("", "true", "1", "yes", "on", "false", "0", "no", "off"):
+    print(f"warning: COOKIE_SECURE={_cookie_secure!r} isn't true or false; keeping it on (HTTPS only)",
+          file=sys.stderr, flush=True)
 app.config.update(
     SECRET_KEY=_SECRET_KEY or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,
@@ -276,38 +281,70 @@ def too_large(e):
 
 
 # Signing out ends every session, not only this browser's: the session lives in a signed cookie, so a copy taken
-# earlier would otherwise keep working until it times out. Sign-out records the time here (and in the admin
-# folder, so it survives a restart); sessions that began before it are refused.
-SIGNED_OUT_FILE = os.path.join(ADMIN_DIR, "signed-out-at")
+# earlier would otherwise keep working until it times out. Each session carries the current "generation", a
+# random value kept in the admin folder; sign-out replaces it, so every older session stops matching. A random
+# value rather than a time, so a clock that jumps (a Pi without a real-time clock) can't lock anyone out. The
+# file is checked on every request (one stat), so this also holds with more than one gunicorn worker.
+SESSION_GEN_FILE = os.path.join(ADMIN_DIR, "session-generation")
+_OLD_SIGNED_OUT_FILE = os.path.join(ADMIN_DIR, "signed-out-at")   # 2026.12.04-1456 kept a time here
+_gen = {"stamp": None, "value": ""}   # "" until the first sign-out: sessions from before this feature still match
 
 
-def _read_signed_out_at():
+def _write_session_gen(value):
+    fd, tmp = tempfile.mkstemp(dir=ADMIN_DIR, prefix=".session-generation.")
     try:
-        with open(SIGNED_OUT_FILE, encoding="utf-8") as fh:
-            return float(fh.read().strip() or 0)
-    except (OSError, ValueError):
-        return 0.0
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(value)
+        os.replace(tmp, SESSION_GEN_FILE)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
 
 
-_signed_out_at = _read_signed_out_at()
+def session_gen():
+    try:
+        st = os.stat(SESSION_GEN_FILE)
+    except OSError:
+        return _gen["value"]   # no file (yet), or unreadable: keep what this process knows
+    stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+    if stamp != _gen["stamp"]:
+        try:
+            with open(SESSION_GEN_FILE, encoding="utf-8") as fh:
+                _gen.update(stamp=stamp, value=fh.read().strip())
+        except OSError:
+            pass
+    return _gen["value"]
 
 
 def end_all_sessions():
-    global _signed_out_at
-    _signed_out_at = time.time()
-    tmp = SIGNED_OUT_FILE + ".tmp"
+    value = secrets.token_hex(16)
+    _gen["value"] = value
     try:
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(repr(_signed_out_at))
-        os.replace(tmp, SIGNED_OUT_FILE)
-    except OSError as e:   # still ended in memory until the next restart
-        print(f"warning: can't record the sign-out in {SIGNED_OUT_FILE}: {e}", file=sys.stderr, flush=True)
+        _write_session_gen(value)
+        _gen["stamp"] = None   # re-read on the next request, so this process agrees with the file
+    except OSError as e:   # still ended in this process until the next restart
+        print(f"warning: can't record the sign-out in {SESSION_GEN_FILE}: {e}", file=sys.stderr, flush=True)
+
+
+if os.path.exists(_OLD_SIGNED_OUT_FILE):
+    # someone signed out on the build that kept a time: end those sessions once more under the new scheme
+    if not os.path.exists(SESSION_GEN_FILE):
+        end_all_sessions()
+    with contextlib.suppress(OSError):
+        os.remove(_OLD_SIGNED_OUT_FILE)
 
 
 @app.before_request
 def ended_sessions():
-    if session.get("auth") and (session.get("since") or 0) <= _signed_out_at:
-        session.clear()   # then treated like any signed-out visit
+    if not session.get("auth") or session.get("gen", "") == session_gen():
+        return None
+    session.clear()   # straight to the sign-in page, no message: the same as an idle sign-out
+    if request.endpoint in ("static", "login", "healthz"):
+        return None
+    if request.endpoint in PASSIVE_ENDPOINTS or request.is_json or request.headers.get("X-CSRF-Token"):
+        return jsonify(ok=False, signed_in=False, signed_out=True, error="Signed out."), 401
+    return redirect(url_for("login"))
 
 
 @app.before_request
@@ -992,7 +1029,7 @@ def login():
                 session["pw_ok"] = time.time()
                 return redirect(url_for("login_totp"))
             _failed.pop(ip, None)
-            session.update(auth=True, since=time.time(), via="password")
+            session.update(auth=True, gen=session_gen(), via="password")
             session.permanent = True
             audit("Signed in")
             return redirect(url_for("dashboard"))
@@ -1020,7 +1057,7 @@ def login_totp():
         if totp_verify(TOTP_SECRET, request.form.get("code", "")):
             _failed.pop(ip, None)
             session.clear()
-            session.update(auth=True, since=time.time(), via="password + TOTP")
+            session.update(auth=True, gen=session_gen(), via="password + TOTP")
             session.permanent = True
             audit("Signed in")
             return redirect(url_for("dashboard"))
@@ -1211,7 +1248,7 @@ def pk_login_verify():
     save_passkeys(items)
     _failed.pop(ip, None)
     session.clear()
-    session.update(auth=True, since=time.time(), via="passkey: " + pk.get("name", "Passkey"))
+    session.update(auth=True, gen=session_gen(), via="passkey: " + pk.get("name", "Passkey"))
     session.permanent = True
     audit("Signed in")
     return jsonify(ok=True, next=url_for("dashboard"))
@@ -2332,6 +2369,39 @@ def export_zip():
     return resp
 
 
+ZIP_MAX_ENTRIES = 5000
+ZIP_MAX_DIRECTORY = 2_000_000   # bytes of central directory: 5,000 entries with long paths fit easily
+
+
+def zip_directory_too_big(fh):
+    """Why a zip is refused before zipfile reads it, or None. zipfile.ZipFile builds an object for every entry of
+    the central directory as soon as it opens the file, so a crafted zip with a million tiny entries would use up
+    the panel's memory before any later check ran. This reads the end-of-central-directory record (the same one
+    zipfile uses: the last one in the file) and checks the entry count and directory size it declares; zipfile
+    reads exactly that many bytes of directory. Zip64 isn't needed for an export, so it's refused outright."""
+    fh.seek(0, os.SEEK_END)
+    size = fh.tell()
+    start = max(0, size - (22 + 65535))   # the record (22 bytes) plus the longest possible comment
+    fh.seek(start)
+    tail = fh.read()
+    fh.seek(0)
+    # like zipfile._EndRecData: a record with no comment right at the end first, else the last one in the tail
+    if len(tail) >= 22 and tail[-22:-18] == b"PK\x05\x06" and tail[-2:] == b"\0\0":
+        pos = len(tail) - 22
+    else:
+        pos = tail.rfind(b"PK\x05\x06")
+    if pos < 0 or len(tail) - pos < 22:
+        return None   # not a zip: zipfile says so
+    _, _, _, _, entries, dir_size, _, _ = struct.unpack("<4s4H2LH", tail[pos:pos + 22])
+    if (pos >= 20 and tail[pos - 20:pos - 16] == b"PK\x06\x07") or entries == 0xFFFF or dir_size == 0xFFFFFFFF:
+        return "the zip uses the Zip64 format"
+    if entries > ZIP_MAX_ENTRIES:
+        return f"the zip holds {entries:,} entries (at most {ZIP_MAX_ENTRIES:,})"
+    if dir_size > ZIP_MAX_DIRECTORY:
+        return "the zip's list of files is larger than 2 MB"
+    return None
+
+
 @app.route("/backups/import", methods=["POST"])
 @login_required
 def import_zip():
@@ -2341,6 +2411,10 @@ def import_zip():
     if not up or not up.filename:
         flash("Choose an export zip to import.", "error")
         return back
+    too_big = zip_directory_too_big(up.stream)
+    if too_big:
+        flash("Not imported: " + too_big + ", which is far more than an export.", "error")
+        return back
     try:
         z = zipfile.ZipFile(up.stream)
     except zipfile.BadZipFile:
@@ -2349,9 +2423,6 @@ def import_zip():
     changes, passkeys = {}, None
     # Unpacked size caps, so a crafted zip can't fill memory. zipfile stops reading an entry at its declared size,
     # so checking file_size is enough; the total covers many small files.
-    if len(z.infolist()) > 5000:
-        flash("Not imported: the zip holds more than 5,000 entries, which is far more than an export.", "error")
-        return back
     total = sum(i.file_size for i in z.infolist() if not i.is_dir())
     if total > 50_000_000:
         flash("Not imported: the zip unpacks to more than 50 MB, which is far more than an export.", "error")
