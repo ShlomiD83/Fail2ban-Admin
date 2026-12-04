@@ -81,6 +81,8 @@ every build is smoke-tested on both architectures against a real Fail2ban contai
    `build: .` instead of `image:`)
 4. Open `http://127.0.0.1:8081` (or your reverse proxy address) and sign in
 
+Can't sign in, or the panel won't start? See [Troubleshooting](https://github.com/ShlomiD83/Fail2ban-Admin/blob/main/docs/troubleshooting.md).
+
 ## Docker access
 
 The panel needs the Docker API for three things: running `fail2ban-client` and Fail2ban's socket protocol in the

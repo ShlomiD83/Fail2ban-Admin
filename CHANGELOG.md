@@ -3,6 +3,13 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- A troubleshooting manual, [docs/troubleshooting.md](docs/troubleshooting.md), linked from the README: what
+  each sign-in message and start-up error means, and how to get back in (testing the password against the
+  hash, setting a new one, clearing the lockout).
+
 ## 2026.12.04-2049
 
 ### Fixed
