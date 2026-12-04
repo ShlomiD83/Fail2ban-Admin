@@ -283,6 +283,12 @@ post /reload -d csrf="$T" --data-urlencode "back=/files/edit?path=jail.d/smoke.l
 check "reload from the editor returns to the same file" bash -c "awk '{print \$2}' '$WORK/url' | grep -qx 200 && awk '{print \$1}' '$WORK/url' | grep -Eq '/files/edit\?path=jail\.d(/|%2F)smoke\.local' && grep -q 'reloaded all jails' '$WORK/body'"
 curl -s -b "$JAR" -o "$WORK/export.zip" "$B/backups/export"
 check "export is a zip with the jail file" bash -c "head -c 2 '$WORK/export.zip' | grep -q PK && grep -aq 'fail2ban/jail.d/smoke.local' '$WORK/export.zip'"
+get /backups; T="$(csrf)"
+post /backups/import -F "csrf=$T" -F "archive=@$(winpath "$WORK/export.zip");type=application/zip"
+check "an export imports back (within the size caps)" body_has "Imported: "
+curl -s -D "$WORK/headers" -o /dev/null "$B/login"
+check "security headers are sent" bash -c "grep -qi '^referrer-policy: same-origin' '$WORK/headers' && \
+  grep -i '^content-security-policy:' '$WORK/headers' | grep -q \"frame-ancestors 'none'\""
 post /restart -d csrf="$T" --data-urlencode "back=/files/edit?path=jail.d/smoke.local"
 check "restart from the editor returns to the same file" bash -c "awk '{print \$2}' '$WORK/url' | grep -qx 200 && grep -q 'smoke.local' '$WORK/body' && awk '{print \$1}' '$WORK/url' | grep -q 'path=jail.d%2Fsmoke.local&restarting=1'"
 up=0

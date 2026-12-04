@@ -2287,6 +2287,12 @@ def import_zip():
         flash("That file isn't a zip archive.", "error")
         return back
     changes, passkeys = {}, None
+    # Unpacked size caps, so a crafted zip can't fill memory. zipfile stops reading an entry at its declared size,
+    # so checking file_size is enough; the total covers many small files.
+    total = sum(i.file_size for i in z.infolist() if not i.is_dir())
+    if total > 50_000_000:
+        flash("Not imported: the zip unpacks to more than 50 MB, which is far more than an export.", "error")
+        return back
     for info in z.infolist():
         n = info.filename.replace("\\", "/")
         if info.is_dir():
@@ -2299,6 +2305,9 @@ def import_zip():
                 except UnicodeDecodeError:
                     pass
         elif n == "admin/" + os.path.basename(PASSKEY_FILE) and request.form.get("passkeys") == "on":
+            if info.file_size > 2_000_000:
+                flash("Not imported: the admin passkeys file in the zip is larger than 2 MB.", "error")
+                return back
             try:
                 passkeys = json.loads(z.read(info).decode("utf-8"))
                 if not isinstance(passkeys, list):
@@ -2372,5 +2381,6 @@ def headers(resp):
     resp.headers["Referrer-Policy"] = "same-origin"
     resp.headers["Cache-Control"] = "no-store"
     resp.headers["Content-Security-Policy"] = ("default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                               "script-src 'self'; img-src 'self' data:")
+                                               "script-src 'self'; img-src 'self' data:; "
+                                               "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
     return resp
