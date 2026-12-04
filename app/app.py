@@ -155,9 +155,23 @@ ADMIN_PASSWORD = secret_env("ADMIN_PASSWORD")
 ADMIN_PASSWORD_HASH = secret_env("ADMIN_PASSWORD_HASH")       # or ADMIN_PASSWORD_HASH_FILE (no $$ escaping needed)
 if ADMIN_PASSWORD_HASH and not ADMIN_PASSWORD_HASH.startswith("$argon2"):
     stop("ADMIN_PASSWORD_HASH does not look like an argon2 hash "
-                     "(did compose mangle the '$' signs? use ADMIN_PASSWORD_HASH_FILE).")
+         "(did compose mangle the '$' signs? use ADMIN_PASSWORD_HASH_FILE).")
 if not (ADMIN_PASSWORD or ADMIN_PASSWORD_HASH):
     stop("Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (argon2id) to protect this UI.")
+
+# The example compose file's placeholders are public, so starting with one would be an open door: anyone could
+# sign in with the example password, and a known SECRET_KEY lets anyone forge a signed-in session cookie.
+_PLACEHOLDERS = {"change-me-now", "generate-with-openssl-rand-hex-32"}
+
+
+def is_placeholder(value):
+    v = (value or "").strip().lower()
+    return v in _PLACEHOLDERS or v.startswith(("change-me", "change_me", "changeme"))
+
+
+if ADMIN_PASSWORD and not ADMIN_PASSWORD_HASH and is_placeholder(ADMIN_PASSWORD):   # the hash wins when both are set
+    stop("ADMIN_PASSWORD is still the example value. Choose your own password, or better set ADMIN_PASSWORD_HASH "
+         "(see the README).")
 
 ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, salt_len=16)
 
@@ -176,6 +190,9 @@ except ValueError:
     IDLE_TIMEOUT = 30 * 60
 
 _SECRET_KEY = secret_env("SECRET_KEY")     # or SECRET_KEY_FILE
+if is_placeholder(_SECRET_KEY):
+    stop("SECRET_KEY is still the example value, which anyone can read; with it a signed-in session can be forged. "
+         "Generate your own: openssl rand -hex 32")
 app.config.update(
     SECRET_KEY=_SECRET_KEY or secrets.token_hex(32),
     SESSION_COOKIE_HTTPONLY=True,

@@ -5,6 +5,11 @@ entries are headed by build date rather than by version.
 
 ## Unreleased
 
+### Security
+- The panel refuses to start with the example compose file's placeholders: ADMIN_PASSWORD "change-me-now"
+  (when no hash is set) and SECRET_KEY "generate-with-openssl-rand-hex-32", or any value starting with
+  "change-me". Both are public, and a known SECRET_KEY would let anyone forge a signed-in session cookie.
+
 ### Changed
 - README: a "Secrets in files" section (creating the files, the compose secrets block, checking with docker
   inspect), and the example docker-compose.yml shows the option, commented out.

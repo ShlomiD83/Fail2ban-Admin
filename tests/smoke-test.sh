@@ -101,12 +101,23 @@ openssl rand -hex 32 > "$SECRETS/secret_key"
 if [ "$MODE" = proxy ]; then
   SECRET_ARGS=(-v "$(winpath "$SECRETS"):/run/secrets:ro" -e ADMIN_PASSWORD_FILE=/run/secrets/admin_password
                -e ADMIN_TOTP_SECRET_FILE=/run/secrets/admin_totp_secret -e SECRET_KEY_FILE=/run/secrets/secret_key)
-  # must exit by itself (gunicorn's "failed to boot"), not restart the app forever: give it 60 s at most
-  out="$(MSYS_NO_PATHCONV=1 timeout 60 docker run --rm --name "$NAME-bad" -v "$(winpath "$SECRETS"):/run/secrets:ro" -e ADMIN_PASSWORD=x \
-         -e SECRET_KEY_FILE=/run/secrets/empty -e FAIL2BAN_CONTAINER=none "$IMAGE" 2>&1)"; code=$?
-  docker rm -f "$NAME-bad" >/dev/null 2>&1
-  check "an empty secret file stops the panel with a clear message" grep -q "SECRET_KEY_FILE .* is empty" <<<"$out"
-  check "...and the container exits instead of restarting the app (exit $code)" [ "$code" -ne 0 -a "$code" -ne 124 ]
+  # Settings the panel must refuse: it has to stop by itself (gunicorn's "failed to boot", not restart the app
+  # forever) and say why. Give it 60 s at most.
+  refuses() {   # refuses <check name> <expected message (grep -E)> <docker run arguments...>
+    local name="$1" want="$2"; shift 2
+    out="$(MSYS_NO_PATHCONV=1 timeout 60 docker run --rm --name "$NAME-bad" -v "$(winpath "$SECRETS"):/run/secrets:ro" \
+           -e FAIL2BAN_CONTAINER=none "$@" "$IMAGE" 2>&1)"; code=$?
+    docker rm -f "$NAME-bad" >/dev/null 2>&1
+    check "$name" grep -qE "$want" <<<"$out"
+    check "...and the container exits instead of restarting the app (exit $code)" [ "$code" -ne 0 -a "$code" -ne 124 ]
+  }
+  refuses "an empty secret file stops the panel with a clear message" "SECRET_KEY_FILE .* is empty" \
+    -e ADMIN_PASSWORD=x -e SECRET_KEY_FILE=/run/secrets/empty
+  # the example docker-compose.yml's placeholders are public: starting with them would be an open door
+  refuses "the example password from docker-compose.yml is refused" "ADMIN_PASSWORD is still the example value" \
+    -e ADMIN_PASSWORD=change-me-now -e SECRET_KEY="$(openssl rand -hex 32)"
+  refuses "the example SECRET_KEY from docker-compose.yml is refused" "SECRET_KEY is still the example value" \
+    -e ADMIN_PASSWORD=x -e SECRET_KEY=generate-with-openssl-rand-hex-32
 else
   SECRET_ARGS=(-e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" -e SECRET_KEY="$(openssl rand -hex 32)")
 fi
