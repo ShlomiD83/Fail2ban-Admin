@@ -99,7 +99,13 @@ printf '%s\n' "$TOTP_SECRET" > "$SECRETS/admin_totp_secret"
 openssl rand -hex 32 > "$SECRETS/secret_key"
 : > "$SECRETS/empty"
 if [ "$MODE" = proxy ]; then
-  SECRET_ARGS=(-v "$(winpath "$SECRETS"):/run/secrets:ro" -e ADMIN_PASSWORD_FILE=/run/secrets/admin_password
+  # the password as an argon2 hash in a file (signs in below), and broken copies of it that must be refused
+  printf '%s' "$ADMIN_PW" | MSYS_NO_PATHCONV=1 docker run --rm -i --entrypoint /usr/bin/python "$IMAGE" \
+    -c 'import sys; from argon2 import PasswordHasher; print(PasswordHasher().hash(sys.stdin.read()))' > "$SECRETS/admin_password_hash"
+  { printf 'Password: \r\n'; cat "$SECRETS/admin_password_hash"; } > "$SECRETS/hash_with_prompt"
+  sed 's/\$/$$/g' "$SECRETS/admin_password_hash" > "$SECRETS/hash_doubled"
+  sed 's/m=65536/m=abc/' "$SECRETS/admin_password_hash" > "$SECRETS/hash_unreadable"
+  SECRET_ARGS=(-v "$(winpath "$SECRETS"):/run/secrets:ro" -e ADMIN_PASSWORD_HASH_FILE=/run/secrets/admin_password_hash
                -e ADMIN_TOTP_SECRET_FILE=/run/secrets/admin_totp_secret -e SECRET_KEY_FILE=/run/secrets/secret_key)
   # Settings the panel must refuse: it has to stop by itself (gunicorn's "failed to boot", not restart the app
   # forever) and say why. Give it 60 s at most.
@@ -120,6 +126,13 @@ if [ "$MODE" = proxy ]; then
     -e ADMIN_PASSWORD=x -e SECRET_KEY=generate-with-openssl-rand-hex-32
   refuses "passkeys without SECRET_KEY are refused" "Passkeys are on .* but SECRET_KEY is not" \
     -e ADMIN_PASSWORD=x -e ADMIN_RP_ID=f2b.example.com -e ADMIN_ORIGIN=https://f2b.example.com
+  # a hash argon2 can't read would only show up later as "Invalid credentials" for every password
+  refuses "a password hash file with a prompt line in it is refused" "isn't a valid argon2 hash: it has more than one line" \
+    -e ADMIN_PASSWORD_HASH_FILE=/run/secrets/hash_with_prompt -e SECRET_KEY="$(openssl rand -hex 32)"
+  refuses "a password hash file with doubled \$\$ signs is refused" "isn't a valid argon2 hash: it has doubled" \
+    -e ADMIN_PASSWORD_HASH_FILE=/run/secrets/hash_doubled -e SECRET_KEY="$(openssl rand -hex 32)"
+  refuses "a password hash argon2 can't read is refused" "isn't a valid argon2 hash: argon2 can't read it" \
+    -e ADMIN_PASSWORD_HASH_FILE=/run/secrets/hash_unreadable -e SECRET_KEY="$(openssl rand -hex 32)"
 else
   SECRET_ARGS=(-e ADMIN_PASSWORD="$ADMIN_PW" -e ADMIN_TOTP_SECRET="$TOTP_SECRET" -e SECRET_KEY="$(openssl rand -hex 32)"
                -e COOKIE_SECURE=off)   # "off" works like "false"; proxy mode keeps the default (on): browsers and curl allow it on 127.0.0.1

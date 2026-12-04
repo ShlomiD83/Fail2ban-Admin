@@ -3,6 +3,15 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Fixed
+- The panel checks the admin password hash when it starts and refuses to start, saying what's wrong, if
+  argon2 can't read it: extra lines (a prompt captured into the file), quotes, spaces, doubled `$$` in a
+  file, or a damaged hash. Before, only the `$argon2` start was checked, and a broken hash showed up later as
+  "Invalid credentials" for every password.
+- README: a command that makes a password hash straight into the secrets file.
+
 ## 2026.12.04-2028
 
 ### Fixed

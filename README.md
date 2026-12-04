@@ -218,6 +218,16 @@ is needed.
    ```
 
    In a file the hash keeps its **single** `$` signs (`$argon2id$v=19$...`), unlike in the compose file.
+   To make a new hash straight into the file (the password stays off the screen, and no prompt ends up in the
+   file):
+
+   ```sh
+   read -rs p && printf '%s' "$p" | docker run --rm -i --entrypoint /usr/bin/python romekd/fail2ban-admin:latest \
+     -c 'import sys; from argon2 import PasswordHasher; print(PasswordHasher().hash(sys.stdin.read()))' \
+     > secrets/admin_password_hash; unset p
+   ```
+
+   The panel checks the hash when it starts and refuses to start, saying what's wrong, if argon2 can't read it.
    If you already use passkeys, put your **current** `SECRET_KEY` in the file rather than a new one: it signs
    the stored passkeys, and a different key makes them untrusted.
 

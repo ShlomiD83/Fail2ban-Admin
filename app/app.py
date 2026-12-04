@@ -25,6 +25,7 @@ from functools import wraps
 from zoneinfo import ZoneInfo
 
 from argon2 import PasswordHasher
+from argon2 import exceptions as argon2_exceptions
 from flask import (Flask, abort, flash, g, has_request_context, jsonify, make_response, redirect, render_template,
                    request, send_from_directory, session, url_for)
 
@@ -154,9 +155,6 @@ def totp_uri(secret):
 
 ADMIN_PASSWORD = secret_env("ADMIN_PASSWORD")
 ADMIN_PASSWORD_HASH = secret_env("ADMIN_PASSWORD_HASH")       # or ADMIN_PASSWORD_HASH_FILE (no $$ escaping needed)
-if ADMIN_PASSWORD_HASH and not ADMIN_PASSWORD_HASH.startswith("$argon2"):
-    stop("ADMIN_PASSWORD_HASH does not look like an argon2 hash "
-         "(did compose mangle the '$' signs? use ADMIN_PASSWORD_HASH_FILE).")
 if not (ADMIN_PASSWORD or ADMIN_PASSWORD_HASH):
     stop("Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH (argon2id) to protect this UI.")
 
@@ -175,6 +173,38 @@ if ADMIN_PASSWORD and not ADMIN_PASSWORD_HASH and is_placeholder(ADMIN_PASSWORD)
          "(see the README).")
 
 ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4, hash_len=32, salt_len=16)
+
+
+def hash_problem(h):
+    """What's wrong with an admin password hash, or None. A hash argon2 can't read would otherwise only show up
+    later, as "Invalid credentials" for every password."""
+    if "\n" in h or "\r" in h:
+        return ("it has more than one line (did a prompt or other text get into the file?). Keep only the line "
+                "that starts with $argon2")
+    if h[:1] in "\"'" or h[-1:] in "\"'":
+        return "it's in quotes. Remove them"
+    if any(c.isspace() for c in h):
+        return "it contains spaces"
+    if "$$" in h:
+        return ("it has doubled $$ signs. Only compose YAML needs $$; in a file (ADMIN_PASSWORD_HASH_FILE) write "
+                "each $ once")
+    if not h.startswith("$argon2"):
+        return "it doesn't start with $argon2 (did compose mangle the '$' signs? use ADMIN_PASSWORD_HASH_FILE)"
+    try:   # the real test: one check against a random password must fail as a mismatch, not as an unreadable hash
+        ph.verify(h, secrets.token_hex(16))
+    except argon2_exceptions.VerifyMismatchError:
+        return None
+    except Exception as e:
+        return f"argon2 can't read it ({e}). Make a new one, see the README"
+    return None
+
+
+if ADMIN_PASSWORD_HASH:
+    _problem = hash_problem(ADMIN_PASSWORD_HASH)
+    if _problem:
+        _src = ("ADMIN_PASSWORD_HASH_FILE " + repr(os.environ.get("ADMIN_PASSWORD_HASH_FILE", "").strip())
+                if os.environ.get("ADMIN_PASSWORD_HASH_FILE", "").strip() else "ADMIN_PASSWORD_HASH")
+        stop(f"The password hash in {_src} isn't a valid argon2 hash: {_problem}. No password could match it.")
 
 app = Flask(__name__)
 
