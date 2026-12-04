@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.04-1429
 
 ### Security
 - **COOKIE_SECURE now defaults to true**: the session cookie is sent over HTTPS only. If you open the panel
