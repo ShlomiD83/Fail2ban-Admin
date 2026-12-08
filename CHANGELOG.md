@@ -9,6 +9,11 @@ entries are headed by build date rather than by version.
 - A troubleshooting manual, [docs/troubleshooting.md](docs/troubleshooting.md), linked from the README: what
   each sign-in message and start-up error means, and how to get back in (testing the password against the
   hash, setting a new one, clearing the lockout).
+- The image's health check is lighter and more patient. It sends a raw request with Python started as
+  `-I -S` (no site-packages, no urllib), about half the work of before, and the container counts as
+  unhealthy only after 5 misses of 10 s (about 2.5 minutes) instead of 3 misses of 5 s. A host that's
+  briefly overloaded, such as a Pi transcoding video and swapping, no longer gets a healthy panel restarted
+  by autoheal-style tools.
 
 ## 2026.12.04-2049
 

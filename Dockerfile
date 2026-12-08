@@ -85,8 +85,11 @@ RUN ["/usr/bin/python", "/srv/app/f2b_validate.py", "/opt/fail2ban/config"]
 WORKDIR /srv/app
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD ["/usr/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+# Kept light, because it starts a new Python every 30 s: -I -S skips site-packages and the environment, and a
+# raw socket avoids importing urllib. Patient, because on a host that's briefly overloaded (a Pi transcoding
+# video and swapping) even this can take seconds: 5 misses of 10 s, about 2.5 minutes, before "unhealthy".
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 \
+  CMD ["/usr/bin/python", "-I", "-S", "-c", "import socket, sys; s = socket.create_connection(('127.0.0.1', 8080), 8); s.settimeout(8); s.sendall(b'GET /healthz HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n'); sys.exit(0 if b' 200 ' in s.recv(64) else 1)"]
 
 # Usually run as root (user: "0:0" in compose): Fail2ban's files belong to root, and the Docker socket is
 # needed for ban, unban, reload and restart.

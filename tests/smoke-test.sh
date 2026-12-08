@@ -337,6 +337,14 @@ check "restart: Fail2ban comes back" [ "$up" = 1 ]
 get /activity
 check "the admin log records the actions" bash -c "grep -q 'Banned' '$WORK/body' && grep -q 'File saved' '$WORK/body' && grep -q 'Restarted' '$WORK/body'"
 
+# the image's own HEALTHCHECK: Docker must report the container healthy (first check 30 s after start)
+health=""
+for _ in $(seq 1 45); do
+  health="$(docker inspect -f '{{.State.Health.Status}}' "$NAME" 2>/dev/null)"
+  [ "$health" = healthy ] && break
+  sleep 2
+done
+check "Docker's health check reports the panel healthy ($health)" [ "$health" = healthy ]
 
 echo "Sign-out"
 # a copy of the signed-in cookie taken earlier (another browser, a stolen copy) must stop working at sign-out

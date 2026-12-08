@@ -123,6 +123,13 @@ docker logs --tail 20 fail2ban-admin
 A warning in the log, `COOKIE_SECURE='…' isn't true or false`, doesn't stop the panel: it keeps the cookie
 HTTPS-only. Use `true` or `false`.
 
+### "Unhealthy" and restarted, with nothing in the panel's log
+
+The image checks `/healthz` every 30 s and counts the container unhealthy after 5 misses in a row (about 2.5
+minutes). If that happens while the panel's own log shows no error, the host was most likely overloaded:
+look at `sudo journalctl -u docker` around that time for messages like "failed to exit within 10s of kill",
+and at swap use (`free -h`). Video transcoding on a Raspberry Pi is a common cause.
+
 ## Signed in, but Fail2ban can't be reached
 
 | Message | Fix |
