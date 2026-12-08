@@ -14,6 +14,11 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    groups:
+      # pyOpenSSL (needed by webauthn) only accepts a range of cryptography versions, so separate pull
+      # requests for the two fail whenever one gets ahead of the other
+      crypto:
+        patterns: ["cryptography", "pyopenssl"]
 
   # CodeMirror and esbuild for the configuration editor (bundled into the image)
   - package-ecosystem: npm
