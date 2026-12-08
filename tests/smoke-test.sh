@@ -346,6 +346,31 @@ for _ in $(seq 1 45); do
 done
 check "Docker's health check reports the panel healthy ($health)" [ "$health" = healthy ]
 
+echo "A stalled Fail2ban"
+# Freeze the Fail2ban server (it accepts connections but never answers), then send 12 dashboard refreshes at
+# once, as several open pages would. Only one may wait for Fail2ban; the rest are told "busy" straight away,
+# so the panel keeps free threads and /healthz answers at once.
+# Fail2ban is PID 1 in its container, which ignores a stop sent from inside; send it from the host's PID space.
+F2B_PID=$(docker inspect -f '{{.State.Pid}}' "$F2B")
+docker run --rm --pid=host alpine:3 kill -STOP "$F2B_PID"
+for i in $(seq 1 12); do
+  curl -s -m 60 -o /dev/null -w '%{http_code}\n' -b "$JAR" "$B/dashboard/status" > "$WORK/refresh$i" &
+done
+sleep 2
+t0=$(date +%s%N); curl -fs -m 10 "$B/healthz" >/dev/null; hz=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+check "with Fail2ban frozen and 12 refreshes at once, /healthz still answers at once (${ms} ms)" [ "$hz" -eq 0 -a "$ms" -lt 2000 ]
+busy=$(cat "$WORK"/refresh* 2>/dev/null | grep -cx 503)
+check "...and the other refreshes are told 'busy' instead of each waiting ($busy of 12)" [ "$busy" -ge 10 ]
+docker run --rm --pid=host alpine:3 kill -CONT "$F2B_PID"
+wait
+ok_again=0
+for _ in $(seq 1 30); do
+  curl -s -b "$JAR" -o "$WORK/ds" "$B/dashboard/status"
+  if grep -q '"error":null' "$WORK/ds" && grep -q '"jails":\[{' "$WORK/ds"; then ok_again=1; break; fi
+  sleep 1
+done
+check "when Fail2ban answers again, the dashboard status recovers" [ "$ok_again" = 1 ]
+
 echo "Sign-out"
 # a copy of the signed-in cookie taken earlier (another browser, a stolen copy) must stop working at sign-out
 cp "$JAR" "$WORK/stolen"

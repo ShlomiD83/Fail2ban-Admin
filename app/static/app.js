@@ -339,6 +339,7 @@ document.addEventListener("click", function (e) {
       fetch("/fail2ban/status", { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (s) {
+          if (s.busy) return;   // already being asked: the next poll gets the answer
           if (s.up && document.body.hasAttribute("data-f2b-starting")) {
             // this page was drawn while Fail2ban was down: draw it again now that it answers
             done = true; card.className = "flash ok"; card.textContent = "Fail2ban is up again (" + secs() + " s).";
@@ -372,6 +373,8 @@ document.addEventListener("DOMContentLoaded", function () {
     fetch(strip.getAttribute("data-status"), { credentials: "same-origin", cache: "no-store" })
       .then(function (r) { if (r.status === 401) { location.href = "/login"; throw new Error("signed out"); } return r.json(); })
       .then(function (s) {
+        // another page is already asking Fail2ban: keep what's shown and ask again shortly
+        if (s.busy) { setTimeout(refresh, (s.retry || 5) * 1000); return; }
         var dot = $("st-dot");
         if (s.starting !== null && s.starting !== undefined) {
           if (dot) dot.className = "dot warn";

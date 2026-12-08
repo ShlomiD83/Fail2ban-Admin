@@ -93,4 +93,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=5 \
 
 # Usually run as root (user: "0:0" in compose): Fail2ban's files belong to root, and the Docker socket is
 # needed for ban, unban, reload and restart.
-ENTRYPOINT ["/usr/bin/python", "-m", "gunicorn", "-b", "0.0.0.0:8080", "-w", "1", "--threads", "4", "--timeout", "150", "--worker-tmp-dir", "/dev/shm", "--no-control-socket", "app:app"]
+ENTRYPOINT ["/usr/bin/python", "-m", "gunicorn", "-b", "0.0.0.0:8080", "-w", "1", "--threads", "8", "--timeout", "150", "--worker-tmp-dir", "/dev/shm", "--no-control-socket", "app:app"]

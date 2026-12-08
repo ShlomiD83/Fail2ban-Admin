@@ -3,6 +3,20 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- The panel stays responsive when Docker or Fail2ban is slow:
+  - Questions to Fail2ban (status, lists, settings) give up after 30 s instead of 120 s; changes (ban, unban,
+    reload, restart) keep the long limit.
+  - When several pages ask the same thing at once, one request goes to Fail2ban and the rest share its
+    answer. Background refreshes don't wait at all if the answer is already on its way: they're told "busy"
+    and try again in 5 s, keeping what's on screen.
+  - 8 threads instead of 4.
+
+  Before, a stalled Fail2ban plus a few open pages could tie up every thread, so even the health check
+  couldn't answer.
+
 ## 2026.12.08-0637
 
 ### Changed

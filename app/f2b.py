@@ -6,10 +6,13 @@ structured data rather than text to parse. `reload` goes through `fail2ban-clien
 reads the configuration (and finds the log files) on the Fail2ban side. This is the same thing the
 `docker exec <container> fail2ban-client ...` scripts do by hand.
 """
+import copy
 import json
 import os
 import re
+import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 CONTAINER = os.environ.get("FAIL2BAN_CONTAINER", "fail2ban").strip()
@@ -43,22 +46,83 @@ class F2BError(Exception):
         self.not_answering = not_answering
 
 
-_client = None
+class Busy(F2BError):
+    """The same question is already on its way to Fail2ban, and the caller chose not to wait for it."""
 
 
-def docker_client():
-    global _client
-    if _client is None:
+# How long one Docker call may take. Questions (status, lists, settings) give up after READ_TIMEOUT, so a slow
+# Docker or a stalled Fail2ban can't hold the panel's few threads for minutes; changes (ban, unban, reload,
+# restart) keep the long one, since cutting those off halfway would leave you unsure what happened.
+READ_TIMEOUT = 30
+WRITE_TIMEOUT = 120
+_clients = {}
+
+
+def docker_client(write=True):
+    key = "write" if write else "read"
+    if key not in _clients:
         try:
             import docker
-            _client = docker.from_env(timeout=120)
+            _clients[key] = docker.from_env(timeout=WRITE_TIMEOUT if write else READ_TIMEOUT)
         except Exception as e:
             raise F2BError(docker_hint(e))
-    return _client
+    return _clients[key]
+
+
+# ---------- one question at a time ----------
+# When several pages (or devices) ask the same thing at once, only one request goes to Fail2ban and the others
+# share its answer. Background refreshes go further (dont_wait): if the answer is already on its way they
+# don't wait for it at all, so a slow moment can't tie up every thread of the panel (and its health check).
+_flights = {}
+_flights_lock = threading.Lock()
+_local = threading.local()
+
+
+@contextmanager
+def dont_wait():
+    """Inside this block, a question that's already being asked raises Busy instead of waiting for it."""
+    old = getattr(_local, "no_wait", False)
+    _local.no_wait = True
+    try:
+        yield
+    finally:
+        _local.no_wait = old
+
+
+def _shared(key, fn):
+    with _flights_lock:
+        flight = _flights.get(key)
+        leader = flight is None
+        if leader:
+            flight = _flights[key] = {"done": threading.Event(), "result": None, "error": None}
+    if leader:
+        try:
+            flight["result"] = fn()
+        except BaseException as e:
+            flight["error"] = e
+        finally:
+            with _flights_lock:
+                _flights.pop(key, None)
+            flight["done"].set()
+        if flight["error"] is not None:
+            raise flight["error"]
+        return flight["result"]
+    if getattr(_local, "no_wait", False):
+        raise Busy("Fail2ban is still answering an earlier request.")
+    if not flight["done"].wait(READ_TIMEOUT + 15):
+        raise F2BError("Fail2ban didn't answer in time: Docker or the host may be busy. Try again in a moment.")
+    e = flight["error"]
+    if e is not None:   # a fresh copy for this thread, so tracebacks of different requests don't mix
+        if isinstance(e, F2BError):
+            raise F2BError(str(e), not_answering=e.not_answering)
+        raise F2BError(str(e))
+    return copy.deepcopy(flight["result"])   # callers may change what they get
 
 
 def docker_hint(e):
     s = str(e)
+    if "Read timed out" in s or "ReadTimeout" in type(e).__name__:
+        return "Docker didn't answer in time: Docker, the socket proxy or the host may be busy. Try again in a moment."
     proxy = os.environ.get("DOCKER_HOST", "")
     if proxy.startswith(("tcp://", "http://", "https://")):
         if "403" in s or "Forbidden" in s:
@@ -81,10 +145,10 @@ def docker_hint(e):
 # socket proxy can allow exactly them, for this one container:
 #   GET  /version                    GET  /containers/<name>/json        GET  /exec/<id>/json
 #   POST /containers/<name>/exec     POST /exec/<id>/start               POST /containers/<name>/restart
-def _api():
+def _api(write=False):
     if not CONTAINER:
         raise F2BError("FAIL2BAN_CONTAINER isn't set.")
-    return docker_client().api
+    return docker_client(write).api
 
 
 def inspect():
@@ -124,6 +188,10 @@ def container_info():
     hit = _cached("info", _INFO_TTL)
     if hit is not None:
         return dict(hit)
+    return dict(_shared("info", _container_info))
+
+
+def _container_info():
     try:
         attrs = inspect()
     except F2BError as e:
@@ -139,13 +207,13 @@ def container_info():
                 "health": (st.get("Health") or {}).get("Status"),
                 "restarts": attrs.get("RestartCount", 0)}
     _cache["info"] = (time.monotonic(), info)
-    return dict(info)
+    return info
 
 
-def _exec(cmd, what):
+def _exec(cmd, what, write=False):
     # No "is it running?" check first: that would cost a round trip on every call. Only when Docker refuses the
     # exec is the container looked at, to say why (not running, no such container, proxy, ...).
-    api = _api()
+    api = _api(write)
     try:
         ex = api.exec_create(CONTAINER, cmd, stdout=True, stderr=True)
     except Exception as e:
@@ -194,9 +262,9 @@ sys.stdout.write(json.dumps(out, default=enc))
 '''
 
 
-def _run(snippet, args, what):
+def _run(snippet, args, what, write=False):
     """Run a Python snippet in the Fail2ban container and return its JSON output. Raises F2BError."""
-    code, out, err = _exec(["python3", "-c", snippet, *args], what)
+    code, out, err = _exec(["python3", "-c", snippet, *args], what, write)
     if code != 0:
         low = err.lower()
         if any(x in low for x in ("no such file", "connectionrefused", "connection refused", "connectionreset",
@@ -234,7 +302,7 @@ def query(*cmds):
     if changes:
         forget()   # this changes Fail2ban: don't reuse answers from before it
     try:
-        return [_result(item) for item in _run(_QUERY, [SOCKET, json.dumps(list(cmds))], "Asking Fail2ban")]
+        return [_result(item) for item in _run(_QUERY, [SOCKET, json.dumps(list(cmds))], "Asking Fail2ban", changes)]
     finally:
         if changes:
             forget()
@@ -251,7 +319,7 @@ def client(*args):
     """Run fail2ban-client in the container (used for reload). Returns (ok, output)."""
     forget()
     try:
-        code, out, err = _exec(["fail2ban-client", *args], "fail2ban-client")
+        code, out, err = _exec(["fail2ban-client", *args], "fail2ban-client", write=True)
     finally:
         forget()
     text = "\n".join(l for l in (out + "\n" + err).splitlines() if l.strip())
@@ -263,7 +331,7 @@ def client(*args):
 def restart_container():
     forget()
     try:
-        _api().restart(CONTAINER, timeout=15)
+        _api(write=True).restart(CONTAINER, timeout=15)
     except F2BError:
         raise
     except Exception as e:
@@ -292,12 +360,16 @@ def _jail_list(ok, status):
 def overview():
     """Server version and the jails. Reused for a few seconds. Raises F2BError."""
     hit = _cached("overview", _OVERVIEW_TTL)
-    if hit is not None:
-        return {"version": hit["version"], "jails": list(hit["jails"])}
+    if hit is None:
+        hit = _shared("overview", _overview)
+    return {"version": hit["version"], "jails": list(hit["jails"])}
+
+
+def _overview():
     (ok1, version), (ok2, status) = query(["version"], ["status"])
     ov = {"version": version if ok1 else "", "jails": _jail_list(ok2, status)}
     _cache["overview"] = (time.monotonic(), ov)
-    return {"version": ov["version"], "jails": list(ov["jails"])}
+    return ov
 
 
 def _status(ok, value):
@@ -325,6 +397,10 @@ def snapshot(settings_for=None):
     {'version', 'jails', 'status': {jail: {...}}, 'bantime': {jail: seconds|None},
      'banned': {jail: [{'ip', 'start', 'bantime', 'end'}] or {'error': message}}, 'settings': {...} or None}
     `settings_for`: also that jail's settings (as jail_settings returns them). Raises F2BError."""
+    return _shared(("snapshot", settings_for), lambda: _snapshot(settings_for))
+
+
+def _snapshot(settings_for):
     data = _run(_SNAPSHOT, [SOCKET, json.dumps({"settings_for": settings_for, "keys": list(JAIL_SETTINGS)})],
                 "Asking Fail2ban")
     try:

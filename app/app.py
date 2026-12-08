@@ -1490,6 +1490,8 @@ def f2b_state(with_status=True, settings_for=None):
             ov = f2b.overview()
             st.update(version=ov["version"], jails=ov["jails"])
         _silent_since["at"] = None
+    except f2b.Busy:
+        raise   # a background refresh that didn't wait: the caller answers "busy", not an error
     except F2BError as e:
         st["error"] = str(e)
         since = starting_since(st["info"], getattr(e, "not_answering", False))
@@ -1701,11 +1703,24 @@ def dashboard():
         now_text=now().strftime("%A %d %B").replace(" 0", " "))
 
 
+def busy_response():
+    """For background refreshes while the same question is already on its way to Fail2ban: try again soon."""
+    resp = jsonify(busy=True, retry=5)
+    resp.status_code = 503
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Retry-After"] = "5"
+    return resp
+
+
 @app.route("/dashboard/status")
 @login_required
 def dashboard_status():
     """The slower checks, loaded by the dashboard after it opens (and refreshed while it's open)."""
-    st = f2b_state()
+    try:
+        with f2b.dont_wait():   # if another page is already asking, say "busy" rather than hold a thread
+            st = f2b_state()
+    except f2b.Busy:
+        return busy_response()
     v = validate_current()
     pip, pip_err = public_ip()
     jails = []
@@ -1736,14 +1751,20 @@ def dashboard_status():
 @login_required
 def f2b_status():
     """Polled after a restart: is the container running and the server answering?"""
-    info = f2b.container_info()
     up, version, jails = False, "", 0
-    if info.get("state") == "running":
-        try:
-            ov = f2b.overview()
-            up, version, jails = True, ov["version"], len(ov["jails"])
-        except F2BError:
-            up = False
+    try:
+        with f2b.dont_wait():
+            info = f2b.container_info()
+            if info.get("state") == "running":
+                try:
+                    ov = f2b.overview()
+                    up, version, jails = True, ov["version"], len(ov["jails"])
+                except f2b.Busy:
+                    raise
+                except F2BError:
+                    up = False
+    except f2b.Busy:
+        return busy_response()
     resp = jsonify(container=info.get("state"), error=info.get("error"), up=up, version=version, jails=jails)
     resp.headers["Cache-Control"] = "no-store"
     return resp
