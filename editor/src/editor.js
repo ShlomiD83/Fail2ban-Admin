@@ -44,9 +44,14 @@ const ini = StreamLanguage.define({
       if (stream.match(/^%\([^)]*\)s/)) return "variableName.special";
       if (stream.match(/^<[A-Za-z][\w\-.]*>/)) return "tagName";
       if (stream.match(/^"(?:[^"\\]|\\.)*"?/) || stream.match(/^'(?:[^'\\]|\\.)*'?/)) return "string";
+      // an address or range (192.168.2.0/24, ::1, fe80::/10) is one token, coloured as a whole
+      if (stream.match(/^\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,3})?(?![\w.])/)) return "atom";
+      if (stream.match(/^(?=[0-9a-f]*:[0-9a-f]*:)[0-9a-f:]+(?:\d{1,3}(?:\.\d{1,3}){3})?(?:\/\d{1,3})?(?![\w.:])/i)) return "atom";
       if (stream.match(/^-?\d+(?:\.\d+)?(?:[smhdwy]|mo)?(?![\w.])/)) return "number";
       if (stream.match(/^(?:true|false|yes|no)(?![\w.])/i)) return "bool";
       if (stream.match(/^[\w.-]+(?=\[)/)) return "keyword";   // action / filter name with arguments
+      // any other word (a host name, "abc123") is plain as a whole, so no colour starts halfway through it
+      if (stream.match(/^[\w.-]+/)) return "content";
       stream.next();
       return "content";
     }

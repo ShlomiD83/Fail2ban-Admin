@@ -3,6 +3,12 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Fixed
+- The configuration editor colours an address or range (`192.168.2.0/24`, `::1`) as one piece; before, only
+  the last parts of an IPv4 address were coloured.
+
 ## 2026.12.09-1251
 
 ### Changed
