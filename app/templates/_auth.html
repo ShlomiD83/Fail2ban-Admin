@@ -1,0 +1,29 @@
+{# Shared look of the sign-in pages: a card on a coloured backdrop. Included inside the body block, so these
+   rules come after base.html's and win at equal specificity. #}
+<style>
+  body:has(.auth-card) { --auth-a:#e11d48; --auth-b:#4c0519; --auth-foot:#fecdd3;
+    background:linear-gradient(172deg, var(--auth-a) 0 68%, var(--auth-b) 68% 100%) fixed; min-height:100vh }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:has(.auth-card) { --auth-a:#881337; --auth-b:#2a0612; --auth-foot:#fda4af } }
+  :root[data-theme="dark"] body:has(.auth-card) { --auth-a:#881337; --auth-b:#2a0612; --auth-foot:#fda4af }
+  .auth-card { background:var(--card); color:var(--fg); border-radius:4px; padding:2rem 2rem 1.6rem;
+    box-shadow:0 10px 30px rgba(0,0,0,.18); border:1px solid color-mix(in srgb, var(--bd) 60%, transparent) }
+  .auth-brand { display:flex; align-items:center; justify-content:center; gap:.6rem; margin-bottom:1.4rem }
+  .auth-brand img { width:44px; height:44px }
+  .auth-brand span { font-size:1.45rem; font-weight:700; letter-spacing:-.01em; color:var(--pri-fg) }
+  .auth-card h1 { font-size:1.3rem; font-weight:500; margin:0 0 1rem }
+  .auth-card .sub { color:var(--mut); margin:-.6rem 0 1rem; font-size:.92rem }
+  .auth-card label { color:var(--fg); font-size:.85rem; font-weight:600; margin:.9rem 0 .3rem }
+  .auth-card label .req { color:var(--pri-fg); margin-left:.15rem }
+  .auth-card input[type=text], .auth-card input[type=password] { border-radius:3px; border:1px solid var(--bd); border-bottom-color:var(--mut); background:var(--card) }
+  .auth-card input:focus { outline:none; border-color:var(--bd); border-bottom:2px solid var(--pri); padding-bottom:calc(.55rem - 1px) }
+  .auth-card .btn { width:100%; border-radius:3px; padding:.6rem 1rem; margin-top:1.2rem }
+  .auth-card .btn.alt { margin-top:0; background:transparent; color:var(--pri-fg); border-color:var(--pri) }
+  .auth-card .btn.alt:hover { background:color-mix(in srgb, var(--pri) 10%, transparent); filter:none }
+  .auth-card .divider { margin:1rem 0 }
+  .auth-card .back { display:block; text-align:center; margin-top:1rem; font-size:.9rem; color:var(--pri-fg) }
+  .auth-foot { text-align:center; margin-top:1.1rem; font-size:.82rem; color:var(--auth-foot) }
+  .auth-foot a { color:inherit }
+  body:has(.auth-card) .themepick { color:var(--auth-foot) }
+  body:has(.auth-card) .themepick .seg { background:var(--card); border-radius:8px }
+  body:has(.auth-card) .flash { box-shadow:0 6px 18px rgba(0,0,0,.15) }
+</style>

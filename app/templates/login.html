@@ -1,27 +1,28 @@
 {% extends "base.html" %}
 {% from "_icons.html" import ic %}
 {% block body %}
-<div style="text-align:center;margin-bottom:1.25rem">
-  <img src="{{ url_for('static', filename='f2b-icon.svg', v=4) }}" alt="" width="72" height="72" style="display:block;margin:0 auto .75rem">
-  <h1 style="margin:0">Fail2ban Admin</h1>
-  <div class="muted">Sign in to manage jails, filters and bans</div>
-</div>
+{% include "_auth.html" %}
 {% if cookie_secure %}
 <div class="flash warn" data-http-note role="alert" hidden>This page is open over plain <code>http</code>, so your browser won't keep the sign-in cookie and signing in will fail. Open it over <code>https</code>, or, on a trusted local network only, set <code>COOKIE_SECURE=false</code> on the container.</div>
 {% endif %}
-<div class="card accent" data-csrf="{{ csrf_token() }}">
+<div class="auth-card" data-csrf="{{ csrf_token() }}">
+  <div class="auth-brand"><img src="{{ url_for('static', filename='f2b-icon.svg', v=4) }}" alt=""><span>Fail2ban Admin</span></div>
+  <h1>Welcome back!</h1>
   {% if password_ok %}
   <form method="post">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label style="margin-top:0">Username</label><input type="text" name="username" autofocus required autocomplete="username">
-    <label>Password</label><input type="password" name="password" required autocomplete="current-password">
-    <div class="row"><button class="btn grow">Sign in</button></div>
+    <label for="u" style="margin-top:0">Username<span class="req" aria-hidden="true">*</span></label>
+    <input id="u" type="text" name="username" autofocus required autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label for="p">Password<span class="req" aria-hidden="true">*</span></label>
+    <input id="p" type="password" name="password" required autocomplete="current-password">
+    <button class="btn">Log in</button>
   </form>
   {% endif %}
   {% if show_passkey %}
-  {% if password_ok %}<div class="divider">or</div>{% endif %}
-  <button type="button" class="btn {{ 'sec' if password_ok }}" style="width:100%" data-pk-login>{{ ic('key') }}Sign in with a passkey</button>
+  {% if password_ok %}<div class="divider">Or</div>{% endif %}
+  <button type="button" class="btn {{ 'alt' if password_ok }}" data-pk-login>{{ ic('key') }}Use a passkey</button>
   <p class="msg" id="pk-msg" role="status"></p>
   {% endif %}
 </div>
+<div class="auth-foot">Fail2ban Admin · <a href="https://github.com/ShlomiD83/Fail2ban-Admin" target="_blank" rel="noopener noreferrer">GitHub</a></div>
 {% endblock %}
