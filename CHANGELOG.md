@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.12-2004
 
 ### Changed
 - New look for the sign-in and two-step pages: a card on a rose backdrop (deep rose in dark mode), with
