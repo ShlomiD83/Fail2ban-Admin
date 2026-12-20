@@ -337,7 +337,7 @@ check "restart: Fail2ban comes back" [ "$up" = 1 ]
 get /activity
 check "the admin log records the actions" bash -c "grep -q 'Banned' '$WORK/body' && grep -q 'File saved' '$WORK/body' && grep -q 'Restarted' '$WORK/body'"
 # Fail2ban's own log (the crazymax image logs to the container's output: through the proxy that's the logs rule)
-get "/log?lines=2000"
+get "/log?lines=500"
 check "the Log page shows Fail2ban's log, with its ban lines" bash -c "grep -q 'class=\"lg k-ban\"' '$WORK/body' && grep -q 'href=\"/lookup' '$WORK/body'"
 
 # the image's own HEALTHCHECK: Docker must report the container healthy (first check 30 s after start)

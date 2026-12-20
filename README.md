@@ -35,7 +35,7 @@ every build is smoke-tested on both architectures against a real Fail2ban contai
 - **Reload** all jails or a single jail without restarting (bans are kept); **restart** the Fail2ban container with a live status until it answers again
 
 **Fail2ban's log**
-- The last 200, 500 or 2000 lines of Fail2ban's own log, newest first, with bans, unbans, warnings and errors coloured
+- The last 100, 200 or 500 lines of Fail2ban's own log, newest first, with bans, unbans, warnings and errors coloured
 - Filter by text or by kind (bans, found, ignored, problems); every address links to its lookup
 - Read from the container's output through the socket proxy (the crazymax image; needs the `logs` rule, see [Docker access](#docker-access)) or from a log file inside the container (other images)
 

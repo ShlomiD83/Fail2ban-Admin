@@ -2316,7 +2316,8 @@ def activity():
 _LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:,\d+)?\s+(\S+)\s+\[\d+\]:\s+([A-Z]+)\s+"
                        r"(?:\[([^\]]+)\]\s+)?(.*)$")
 _LOG_IP = re.compile(r"(?<![\w.:])(\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7})(?![\w.:])")
-LOG_CHOICES = (200, 500, 2000)
+LOG_CHOICES = (100, 200, 500)
+_LOG_STARTUP = re.compile(r"(Fail2ban seems to be already running|Forcing execution of the server)\s*$")
 
 
 def _log_parts(text):
@@ -2341,7 +2342,10 @@ def _log_entry(line):
     if not m:   # a traceback, or a line from the image's start-up script
         return {"time": "", "logger": "", "level": "", "jail": "", "kind": "info", "parts": _log_parts(line)}
     t, logger, level, jail, msg = m.groups()
-    kind = ("err" if level in ("ERROR", "CRITICAL") else "warn" if level == "WARNING"
+    # Every restart logs this pair (the old socket file is still there, and the image starts the server with -x):
+    # shown as a normal start-up line, not counted under Problems. Its level text stays as Fail2ban wrote it.
+    startup = _LOG_STARTUP.match(msg) is not None
+    kind = ("info" if startup else "err" if level in ("ERROR", "CRITICAL") else "warn" if level == "WARNING"
             else "ban" if re.match(r"(Restore )?Ban ", msg) else "unban" if msg.startswith("Unban ")
             else "found" if msg.startswith("Found ") else "ignore" if msg.startswith("Ignore ") else "info")
     return {"time": t, "logger": logger.replace("fail2ban.", ""), "level": level, "jail": jail or "",
@@ -2352,10 +2356,10 @@ def _log_entry(line):
 @login_required
 def log_page():
     try:
-        n = int(request.args.get("lines", 500))
+        n = int(request.args.get("lines", 200))
     except ValueError:
-        n = 500
-    n = n if n in LOG_CHOICES else 500
+        n = 200
+    n = n if n in LOG_CHOICES else 200
     try:
         got = f2b.log_tail(n)
         error, source = None, got["source"]

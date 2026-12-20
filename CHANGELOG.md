@@ -3,6 +3,13 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- Log page: shows the last 100, 200 or 500 lines (200 by default) instead of up to 2000.
+- Log page: the "Fail2ban seems to be already running" / "Forcing execution of the server" pair that every
+  restart of the container logs is shown as a normal start-up line, no longer counted under Problems.
+
 ## 2026.12.20-1034
 
 ### Added

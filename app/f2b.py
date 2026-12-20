@@ -510,7 +510,7 @@ def jails_banning(ips):
 # Where it is depends on the image: crazymax logs to the container's output (logtarget STDOUT), which only the
 # Docker logs API can read; others (linuxserver, Debian's package) log to a file, read here from inside the
 # container. Syslog and the systemd journal aren't reachable from the panel.
-LOG_MAX_LINES = 2000
+LOG_MAX_LINES = 500
 _TAIL = r'''
 import sys
 path, n = sys.argv[1], int(sys.argv[2])
@@ -526,7 +526,7 @@ sys.stdout.write("\n".join(data.decode("utf-8", "replace").splitlines()[-n:]))
 '''
 
 
-def log_tail(lines=500):
+def log_tail(lines=200):
     """The last `lines` lines of Fail2ban's log, oldest first: {'source': text, 'lines': [str]}. Raises F2BError."""
     lines = max(1, min(int(lines), LOG_MAX_LINES))
     target = str(one("get", "logtarget")).strip()
