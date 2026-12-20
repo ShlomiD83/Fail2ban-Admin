@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.20-1709
 
 ### Changed
 - The Log page moved under Activity (Bans, Admin actions, Log), so the top bar has six tabs again and fits a
