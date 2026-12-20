@@ -3,6 +3,13 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- The top bar shows every tab name from 1201 px wide (was 1501 px), now that it has six tabs: between 1201 and
+  1340 px it drops the app's name next to the logo instead. The Reload and Restart buttons show their words
+  from 1460 px (was 1700 px).
+
 ## 2026.12.20-1709
 
 ### Changed
