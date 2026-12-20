@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.20-1034
 
 ### Added
 - A Log page with Fail2ban's own log, newest first (the last 200, 500 or 2000 lines): filter by text or by
