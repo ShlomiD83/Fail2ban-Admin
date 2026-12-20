@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% from "_icons.html" import ic %}
 {% from "_ipinfo.html" import iptags %}
+{% from "_activity_nav.html" import activity_nav %}
 {% block body %}
 <div class="pagehead"><h1>Activity</h1></div>
+{{ activity_nav('bans') }}
 {% include "_audit_problem.html" %}
 {% if hist is none %}
 <div class="card"><p style="margin:0">Fail2ban's database isn't readable at <code>{{ db }}</code>, so the ban history can't be shown. Set <code>FAIL2BAN_DB_FILE</code> if it's somewhere else.</p></div>
 {% else %}
-<div class="card flush">
+<div class="card flush" id="ban-history">
   <h2 class="ch">{{ ic('ban') }}Ban history</h2>
   <div class="hfilters" id="ban-filters">
     <div class="search" style="margin:0">{{ ic('search') }}<input type="search" id="hf-q" placeholder="IP, jail or log text" aria-label="Filter bans"></div>

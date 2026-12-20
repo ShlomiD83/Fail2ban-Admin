@@ -3,6 +3,14 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- The Log page moved under Activity (Bans, Admin actions, Log), so the top bar has six tabs again and fits a
+  phone in one row.
+- Log page: the kind and length filters are drop-downs, which fit a phone screen.
+- The "Jails & Bans" tab is called "Jails" (on phones it said "Bans", which is now a view under Activity).
+
 ## 2026.12.20-1104
 
 ### Changed

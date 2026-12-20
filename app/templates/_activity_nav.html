@@ -1,0 +1,8 @@
+{# The Activity section's views: the ban history and admin actions (one page) and Fail2ban's own log. #}
+{% macro activity_nav(current) -%}
+<nav class="subnav" aria-label="Activity views">
+  <a href="{{ url_for('activity') }}#ban-history" class="{{ 'on' if current == 'bans' }}"{% if current == 'bans' %} aria-current="page"{% endif %}>Bans</a>
+  <a href="{{ url_for('activity') }}#admin-actions">Admin actions</a>
+  <a href="{{ url_for('log_page') }}" class="{{ 'on' if current == 'log' }}"{% if current == 'log' %} aria-current="page"{% endif %}>Log</a>
+</nav>
+{%- endmacro %}

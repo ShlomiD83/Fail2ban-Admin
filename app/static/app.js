@@ -604,12 +604,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
 // ---- Log: filter Fail2ban's log by text and by kind (bans, found, ignored, problems) ----
 document.addEventListener("DOMContentLoaded", function () {
+  var lineSel = document.getElementById("lg-lines");   // a new length loads the page again (works without rows too)
+  if (lineSel) lineSel.addEventListener("change", function () { lineSel.form.submit(); });
   var box = document.getElementById("log-filters"), view = document.getElementById("log-table");
   if (!box || !view) return;
   var q = document.getElementById("lg-q"), sum = document.getElementById("lg-sum");
-  var rows = Array.prototype.slice.call(view.querySelectorAll(".lg")), kinds = "";
+  var kind = document.getElementById("lg-kind");
+  var rows = Array.prototype.slice.call(view.querySelectorAll(".lg"));
   function apply() {
-    var text = q.value.trim().toLowerCase(), want = kinds ? kinds.split(" ") : null, n = 0;
+    var text = q.value.trim().toLowerCase(), want = kind.value ? kind.value.split(" ") : null, n = 0;
     rows.forEach(function (r) {
       var show = (!want || want.indexOf(r.getAttribute("data-kind")) !== -1) &&
                  (!text || r.textContent.toLowerCase().indexOf(text) !== -1);
@@ -619,14 +622,9 @@ document.addEventListener("DOMContentLoaded", function () {
     sum.textContent = n + " line" + (n === 1 ? "" : "s") + (n !== rows.length ? " of " + rows.length : "") +
       (text ? " · matching “" + q.value.trim() + "”" : "");
   }
-  box.querySelectorAll("button[data-kind]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      kinds = b.getAttribute("data-kind");
-      box.querySelectorAll("button[data-kind]").forEach(function (x) { x.classList.toggle("on", x === b); });
-      apply();
-    });
-  });
+  kind.addEventListener("change", apply);
   q.addEventListener("input", apply);
+  apply();   // the browser may restore a choice from before a refresh
 });
 
 // ---- AbuseIPDB: open an IP's report there (button next to an input: data-abuseipdb="#inputId") ----
