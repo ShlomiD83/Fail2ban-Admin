@@ -602,6 +602,33 @@ document.addEventListener("DOMContentLoaded", function () {
   apply();
 });
 
+// ---- Log: filter Fail2ban's log by text and by kind (bans, found, ignored, problems) ----
+document.addEventListener("DOMContentLoaded", function () {
+  var box = document.getElementById("log-filters"), view = document.getElementById("log-table");
+  if (!box || !view) return;
+  var q = document.getElementById("lg-q"), sum = document.getElementById("lg-sum");
+  var rows = Array.prototype.slice.call(view.querySelectorAll(".lg")), kinds = "";
+  function apply() {
+    var text = q.value.trim().toLowerCase(), want = kinds ? kinds.split(" ") : null, n = 0;
+    rows.forEach(function (r) {
+      var show = (!want || want.indexOf(r.getAttribute("data-kind")) !== -1) &&
+                 (!text || r.textContent.toLowerCase().indexOf(text) !== -1);
+      r.style.display = show ? "" : "none";
+      if (show) n++;
+    });
+    sum.textContent = n + " line" + (n === 1 ? "" : "s") + (n !== rows.length ? " of " + rows.length : "") +
+      (text ? " · matching “" + q.value.trim() + "”" : "");
+  }
+  box.querySelectorAll("button[data-kind]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      kinds = b.getAttribute("data-kind");
+      box.querySelectorAll("button[data-kind]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      apply();
+    });
+  });
+  q.addEventListener("input", apply);
+});
+
 // ---- AbuseIPDB: open an IP's report there (button next to an input: data-abuseipdb="#inputId") ----
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-abuseipdb]");

@@ -2312,6 +2312,63 @@ def activity():
                            audit_file=AUDIT_FILE, hist=hist, jails=sorted(jails), banned_now=banned_now, db=DB_FILE)
 
 
+# ---------- Fail2ban's log ----------
+_LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:,\d+)?\s+(\S+)\s+\[\d+\]:\s+([A-Z]+)\s+"
+                       r"(?:\[([^\]]+)\]\s+)?(.*)$")
+_LOG_IP = re.compile(r"(?<![\w.:])(\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7})(?![\w.:])")
+LOG_CHOICES = (200, 500, 2000)
+
+
+def _log_parts(text):
+    """Message text -> [(text, is_ip)], so the page can link each address to its lookup."""
+    parts, at = [], 0
+    for m in _LOG_IP.finditer(text):
+        try:
+            ipaddress.ip_address(m.group(1))
+        except ValueError:
+            continue
+        if m.start() > at:
+            parts.append((text[at:m.start()], False))
+        parts.append((m.group(1), True))
+        at = m.end()
+    if at < len(text):
+        parts.append((text[at:], False))
+    return parts
+
+
+def _log_entry(line):
+    m = _LOG_LINE.match(line)
+    if not m:   # a traceback, or a line from the image's start-up script
+        return {"time": "", "logger": "", "level": "", "jail": "", "kind": "info", "parts": _log_parts(line)}
+    t, logger, level, jail, msg = m.groups()
+    kind = ("err" if level in ("ERROR", "CRITICAL") else "warn" if level == "WARNING"
+            else "ban" if re.match(r"(Restore )?Ban ", msg) else "unban" if msg.startswith("Unban ")
+            else "found" if msg.startswith("Found ") else "ignore" if msg.startswith("Ignore ") else "info")
+    return {"time": t, "logger": logger.replace("fail2ban.", ""), "level": level, "jail": jail or "",
+            "kind": kind, "parts": _log_parts(msg)}
+
+
+@app.route("/log")
+@login_required
+def log_page():
+    try:
+        n = int(request.args.get("lines", 500))
+    except ValueError:
+        n = 500
+    n = n if n in LOG_CHOICES else 500
+    try:
+        got = f2b.log_tail(n)
+        error, source = None, got["source"]
+        rows = [_log_entry(l) for l in reversed(got["lines"]) if l.strip()]
+    except F2BError as e:
+        error, source, rows = str(e), "", []
+    counts = {}
+    for r in rows:
+        counts[r["kind"]] = counts.get(r["kind"], 0) + 1
+    return render_template("log.html", page="log", rows=rows, error=error, source=source, lines=n,
+                           choices=LOG_CHOICES, counts=counts)
+
+
 # ---------- backups ----------
 @app.route("/backups")
 @login_required

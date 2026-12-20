@@ -145,6 +145,7 @@ def docker_hint(e):
 # socket proxy can allow exactly them, for this one container:
 #   GET  /version                    GET  /containers/<name>/json        GET  /exec/<id>/json
 #   POST /containers/<name>/exec     POST /exec/<id>/start               POST /containers/<name>/restart
+#   GET  /containers/<name>/logs     (only for the Log page, when Fail2ban logs to the container's output)
 def _api(write=False):
     if not CONTAINER:
         raise F2BError("FAIL2BAN_CONTAINER isn't set.")
@@ -503,6 +504,54 @@ def jails_banning(ips):
     for ip, jl in zip(ips, value or []):
         out[ip] = list(jl or [])
     return out
+
+
+# ---------- Fail2ban's own log ----------
+# Where it is depends on the image: crazymax logs to the container's output (logtarget STDOUT), which only the
+# Docker logs API can read; others (linuxserver, Debian's package) log to a file, read here from inside the
+# container. Syslog and the systemd journal aren't reachable from the panel.
+LOG_MAX_LINES = 2000
+_TAIL = r'''
+import sys
+path, n = sys.argv[1], int(sys.argv[2])
+with open(path, "rb") as f:
+    f.seek(0, 2)
+    pos, data = f.tell(), b""
+    while pos > 0 and data.count(b"\n") <= n:
+        step = min(65536, pos)
+        pos -= step
+        f.seek(pos)
+        data = f.read(step) + data
+sys.stdout.write("\n".join(data.decode("utf-8", "replace").splitlines()[-n:]))
+'''
+
+
+def log_tail(lines=500):
+    """The last `lines` lines of Fail2ban's log, oldest first: {'source': text, 'lines': [str]}. Raises F2BError."""
+    lines = max(1, min(int(lines), LOG_MAX_LINES))
+    target = str(one("get", "logtarget")).strip()
+    up = target.upper()
+    if up in ("STDOUT", "STDERR", "SYSOUT", "SYSERR"):
+        try:
+            raw = _api().logs(CONTAINER, stdout=True, stderr=True, tail=lines, timestamps=False)
+        except F2BError:
+            raise
+        except Exception as e:
+            s = str(e)
+            if "403" in s or "Forbidden" in s:
+                raise F2BError("The Docker socket proxy refused to read the container's log. Add "
+                               f"containers/{CONTAINER}/logs to its -allowGET rule (see the README).")
+            raise F2BError("Reading the log failed: " + docker_hint(e))
+        text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+        return {"source": f"docker logs {CONTAINER}", "lines": text.splitlines()[-lines:]}
+    if up.startswith("SYSLOG") or up.startswith("SYSTEMD"):
+        raise F2BError(f"Fail2ban logs to {target}, which the panel can't read. Set logtarget to a file (or "
+                       "STDOUT in a container) in fail2ban.local to see the log here.")
+    code, out, err = _exec(["python3", "-c", _TAIL, target, str(lines)], "Reading the log")
+    if code != 0:
+        last = [l for l in err.strip().splitlines() if l.strip()]
+        raise F2BError(f"Can't read the log file {target}: " + (last[-1] if last else f"exit code {code}"))
+    return {"source": target, "lines": out.splitlines()}
 
 
 def visible(path):

@@ -98,6 +98,7 @@ and only for the container named in `FAIL2BAN_CONTAINER`:
 |---|---|---|
 | GET | `/version` | API version negotiation |
 | GET | `/containers/<name>/json` | is Fail2ban running, since when |
+| GET | `/containers/<name>/logs` | the Log page, when Fail2ban logs to the container's output (as the crazymax image does) |
 | POST | `/containers/<name>/exec`, `/exec/<id>/start`; GET `/exec/<id>/json` | status, ban, unban, reload |
 | POST | `/containers/<name>/restart` | Restart button |
 

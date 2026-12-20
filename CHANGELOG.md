@@ -3,6 +3,15 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Added
+- A Log page with Fail2ban's own log, newest first (the last 200, 500 or 2000 lines): filter by text or by
+  kind (bans, found, ignored, problems), with each address linked to its lookup. When Fail2ban logs to the
+  container's output (the crazymax image), the socket proxy needs one more read-only rule,
+  `GET /containers/<name>/logs`: add `|logs` to the `-allowGET` line, as in the updated `docker-compose.yml`.
+  A log file (other images) is read inside the container, with no new rule.
+
 ## 2026.12.15-1219
 
 ### Changed

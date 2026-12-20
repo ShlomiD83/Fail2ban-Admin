@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_icons.html" import ic %}
+{% block body %}
+<div class="pagehead">
+  <h1>Log</h1>
+  <a class="btn sec sm" href="{{ url_for('log_page', lines=lines) }}">{{ ic('reload') }}Refresh</a>
+  {% if source %}<p class="sub">Fail2ban's own log, newest first: the last {{ lines }} lines of <code>{{ source }}</code>.</p>{% endif %}
+</div>
+{% if error %}
+<div class="card"><p style="margin:0">{{ error }}</p></div>
+{% else %}
+<div class="card flush">
+  <div class="hfilters" id="log-filters">
+    <div class="search" style="margin:0">{{ ic('search') }}<input type="search" id="lg-q" placeholder="IP, jail or text" aria-label="Filter the log"></div>
+    <span class="seg" role="group" aria-label="Show">
+      <button type="button" data-kind="" class="on">All</button>
+      <button type="button" data-kind="ban unban">Bans{% if counts.ban or counts.unban %} <span class="muted">{{ (counts.ban or 0) + (counts.unban or 0) }}</span>{% endif %}</button>
+      <button type="button" data-kind="found">Found{% if counts.found %} <span class="muted">{{ counts.found }}</span>{% endif %}</button>
+      <button type="button" data-kind="ignore">Ignored{% if counts.ignore %} <span class="muted">{{ counts.ignore }}</span>{% endif %}</button>
+      <button type="button" data-kind="warn err">Problems{% if counts.warn or counts.err %} <span class="muted">{{ (counts.warn or 0) + (counts.err or 0) }}</span>{% endif %}</button>
+    </span>
+    <span class="seg" role="group" aria-label="Lines">{% for c in choices %}<a class="{{ 'on' if c == lines }}" href="{{ url_for('log_page', lines=c) }}">{{ c }}</a>{% endfor %}</span>
+  </div>
+  <p class="hsum" id="lg-sum">{{ rows|length }} line{{ 's' if rows|length != 1 }}</p>
+  {% if rows %}
+  <div class="logview" id="log-table">
+    {% for r in rows %}
+    <div class="lg k-{{ r.kind }}" data-kind="{{ r.kind }}">
+      <span class="lg-t">{{ r.time }}</span>
+      <span class="lg-l">{% if r.level %}{{ r.level }}{% endif %}</span>
+      <span class="lg-m">{% if r.jail %}<span class="lg-j">{{ r.jail }}</span> {% endif %}{% for text, is_ip in r.parts %}{% if is_ip %}<a class="ip" href="{{ url_for('lookup', ip=text) }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hsum">The log is empty.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

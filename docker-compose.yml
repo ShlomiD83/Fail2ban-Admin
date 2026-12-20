@@ -1,6 +1,6 @@
 # Fail2ban Admin with a Docker socket proxy: the admin app never sees the Docker socket. The proxy lets it do
 # exactly six things, and only to the Fail2ban container named in .env (see README, "Docker access"):
-#   GET  /version   GET /containers/<name>/json   GET /exec/<id>/json
+#   GET  /version   GET /containers/<name>/json   GET /containers/<name>/logs   GET /exec/<id>/json
 #   POST /containers/<name>/exec   POST /exec/<id>/start   POST /containers/<name>/restart
 # Anything else (listing or creating containers, other containers, images, volumes) is refused with 403.
 #
@@ -24,7 +24,7 @@ services:
       - "-allowhealthcheck"                 # answers /health on localhost:55555 inside the container
       - "-allowfrom=fail2ban-admin"         # only the admin container may connect
       # the proxy matches the whole path (it adds ^ and $ itself)
-      - "-allowGET=/(v1\\.[0-9]+/)?(version|containers/${FAIL2BAN_CONTAINER}/json|exec/[0-9a-f]+/json)"
+      - "-allowGET=/(v1\\.[0-9]+/)?(version|containers/${FAIL2BAN_CONTAINER}/(json|logs)|exec/[0-9a-f]+/json)"
       - "-allowPOST=/v1\\.[0-9]+/(containers/${FAIL2BAN_CONTAINER}/(exec|restart)|exec/[0-9a-f]+/start)"
       - "-watchdoginterval=3600"
       - "-stoponwatchdog"
