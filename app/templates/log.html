@@ -2,26 +2,36 @@
 {% from "_icons.html" import ic %}
 {% from "_activity_nav.html" import activity_nav %}
 {% block body %}
+{# Desktop: a page of its own (Log tab), filters as buttons. Phones: a view under Activity, filters as drop-downs. #}
 <div class="pagehead">
-  <h1>Activity</h1>
+  <h1><span class="wide-only">Log</span><span class="narrow-only">Activity</span></h1>
   <a class="btn sec sm" href="{{ url_for('log_page', lines=lines) }}">{{ ic('reload') }}Refresh</a>
+  {% if source %}<p class="sub wide-only">Fail2ban's own log, newest first: the last {{ lines }} lines of <code>{{ source }}</code>.</p>{% endif %}
 </div>
 {{ activity_nav('log') }}
 {% if error %}
 <div class="card"><p style="margin:0">{{ error }}</p></div>
 {% else %}
 <div class="card flush">
-  <h2 class="ch">{{ ic('log') }}Fail2ban's log{% if source %} <span class="muted small" style="font-weight:400">newest first, from <code>{{ source }}</code></span>{% endif %}</h2>
+  <h2 class="ch narrow-only">{{ ic('log') }}Fail2ban's log{% if source %} <span class="muted small" style="font-weight:400">newest first, from <code>{{ source }}</code></span>{% endif %}</h2>
   <div class="hfilters" id="log-filters">
     <div class="search" style="margin:0">{{ ic('search') }}<input type="search" id="lg-q" placeholder="IP, jail or text" aria-label="Filter the log"></div>
-    <select id="lg-kind" aria-label="Kind of line">
+    <span class="seg wide-only" role="group" aria-label="Show">
+      <button type="button" data-kind="" class="on">All</button>
+      <button type="button" data-kind="ban unban">Bans{% if counts.ban or counts.unban %} <span class="muted">{{ (counts.ban or 0) + (counts.unban or 0) }}</span>{% endif %}</button>
+      <button type="button" data-kind="found">Found{% if counts.found %} <span class="muted">{{ counts.found }}</span>{% endif %}</button>
+      <button type="button" data-kind="ignore">Ignored{% if counts.ignore %} <span class="muted">{{ counts.ignore }}</span>{% endif %}</button>
+      <button type="button" data-kind="warn err">Problems{% if counts.warn or counts.err %} <span class="muted">{{ (counts.warn or 0) + (counts.err or 0) }}</span>{% endif %}</button>
+    </span>
+    <span class="seg wide-only" role="group" aria-label="Lines">{% for c in choices %}<a class="{{ 'on' if c == lines }}" href="{{ url_for('log_page', lines=c) }}">{{ c }}</a>{% endfor %}</span>
+    <select id="lg-kind" class="narrow-only" aria-label="Kind of line">
       <option value="">All lines ({{ rows|length }})</option>
       <option value="ban unban">Bans and unbans ({{ (counts.ban or 0) + (counts.unban or 0) }})</option>
       <option value="found">Found ({{ counts.found or 0 }})</option>
       <option value="ignore">Ignored ({{ counts.ignore or 0 }})</option>
       <option value="warn err">Problems ({{ (counts.warn or 0) + (counts.err or 0) }})</option>
     </select>
-    <form method="get" action="{{ url_for('log_page') }}" class="lg-lines">
+    <form method="get" action="{{ url_for('log_page') }}" class="lg-lines narrow-only">
       <select name="lines" id="lg-lines" aria-label="How many lines">{% for c in choices %}<option value="{{ c }}"{% if c == lines %} selected{% endif %}>Last {{ c }} lines</option>{% endfor %}</select>
       <noscript><button class="btn sec sm">Show</button></noscript>
     </form>

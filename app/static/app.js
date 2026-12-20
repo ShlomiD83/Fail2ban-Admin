@@ -622,8 +622,15 @@ document.addEventListener("DOMContentLoaded", function () {
     sum.textContent = n + " line" + (n === 1 ? "" : "s") + (n !== rows.length ? " of " + rows.length : "") +
       (text ? " · matching “" + q.value.trim() + "”" : "");
   }
-  kind.addEventListener("change", apply);
+  // desktop has buttons, phones a drop-down: both set the same choice
+  var buttons = box.querySelectorAll("button[data-kind]");
+  function mark() { buttons.forEach(function (x) { x.classList.toggle("on", x.getAttribute("data-kind") === kind.value); }); }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () { kind.value = b.getAttribute("data-kind"); mark(); apply(); });
+  });
+  kind.addEventListener("change", function () { mark(); apply(); });
   q.addEventListener("input", apply);
+  mark();
   apply();   // the browser may restore a choice from before a refresh
 });
 

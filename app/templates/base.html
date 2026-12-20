@@ -83,14 +83,16 @@
   .noside main { max-width:420px; padding-top:13vh }
   nav.tabs { flex:none }
   .topin > form, .topin > button, .topin > details, .brand { flex:none }
-  /* With six tabs the bar needs about 1290px with every tab name and the app's name, 1170px without the app's
-     name, and 1370px with the Reload/Restart text too (plus room for a scrollbar). Labels go in this order as
+  .topin > form.tsearch { flex:0 1 200px; min-width:130px }   /* gives way before any tab name does */
+  /* With seven tabs (Jails & Bans) and the search box at full width the bar needs about 1410px with every tab
+     name and the app's name, 1295px without the app's name, 1495px with the Reload/Restart text too. The search
+     box can give up 70px of that first. Each limit below adds room for a scrollbar. Labels go in this order as
      the window narrows: Reload/Restart text first, then the app's name next to the logo, then the tab names
-     (the current tab keeps its name). */
+     (the current tab keeps its name). Phones (820px and less) have six tabs, see below. */
   .tbtn .lbl { display:none }
-  @media (min-width:1460px) { .tbtn .lbl { display:inline } }
-  @media (max-width:1340px) { .brand span { display:none } }
-  @media (max-width:1200px) { nav.tabs a .tl { display:none } nav.tabs a { padding:0 .75rem } nav.tabs a.on .tl { display:inline } }
+  @media (min-width:1515px) { .tbtn .lbl { display:inline } }
+  @media (max-width:1380px) { .brand span { display:none } }
+  @media (max-width:1260px) { nav.tabs a .tl { display:none } nav.tabs a { padding:0 .75rem } nav.tabs a.on .tl { display:inline } }
   @media (max-width:980px) { nav.tabs a.on .tl { display:none } .tsearch { min-width:100px } }
 
   /* ---- components ---- */
@@ -270,8 +272,12 @@
   .seg button { white-space:nowrap; border:0; background:none; color:var(--mut); font:inherit; font-size:.8rem; font-weight:600; padding:.2rem .65rem; cursor:pointer }
   .seg button + button { border-left:1px solid var(--bd) }
   .seg button.on { background:var(--pri-soft); color:var(--pri-fg) }
-  /* views inside one section (Activity: bans, admin actions, log) */
-  .subnav { display:flex; flex-wrap:wrap; gap:.4rem; margin:-.5rem 0 1rem }
+  .seg a { white-space:nowrap; color:var(--mut); font-size:.8rem; font-weight:600; padding:.2rem .65rem; text-decoration:none }
+  .seg a + a { border-left:1px solid var(--bd) }
+  .seg a.on { background:var(--pri-soft); color:var(--pri-fg) }
+  .narrow-only, .card .ch.narrow-only { display:none }   /* shown on phones (see the 820px block) */
+  /* views inside one section (Activity: bans, admin actions, log); phones only, desktop has a Log tab */
+  .subnav { display:none; flex-wrap:wrap; gap:.4rem; margin:-.5rem 0 1rem }
   .subnav a { padding:.3rem .85rem; border:1px solid var(--bd); border-radius:999px; color:var(--mut); font-size:.85rem; font-weight:600; text-decoration:none; background:var(--card) }
   .subnav a:hover { color:var(--fg); border-color:color-mix(in srgb, var(--pri) 40%, var(--bd)) }
   .subnav a.on { background:var(--pri-soft); color:var(--pri-fg); border-color:color-mix(in srgb, var(--pri) 45%, var(--bd)) }
@@ -423,6 +429,10 @@
     nav.tabs a { flex-direction:column; justify-content:center; gap:.2rem; padding:.45rem .1rem .4rem; font-size:.7rem; min-width:0 }
     nav.tabs a .tl, nav.tabs a.on .tl { display:none }
     nav.tabs a::after { content:attr(data-s); max-width:100%; overflow:hidden; text-overflow:ellipsis }
+    /* phones have six tabs: the log is under Activity (its view buttons), and Activity is lit on the log page */
+    nav.tabs a.wide-only, .wide-only { display:none }
+    .narrow-only { display:revert } .subnav { display:flex } .card .ch.narrow-only { display:flex }
+    nav.tabs a.on-narrow { color:#fff; border-bottom-color:var(--glow) } nav.tabs a.on-narrow .ic { color:var(--glow) }
     /* page title on its own line, its buttons in a row under it */
     .pagehead h1 { flex-basis:100% }
     /* forms: fields full width, buttons share the row below */
@@ -470,9 +480,10 @@
     <a class="brand" href="{{ url_for('dashboard') }}" title="Dashboard"><img src="{{ url_for('static', filename='f2b-icon.svg', v=4) }}" alt="" width="30" height="30"><span>Fail2ban Admin</span></a>
     <nav class="tabs" aria-label="Sections">
       <a href="{{ url_for('dashboard') }}" class="{{ 'on' if page=='dashboard' }}" title="Dashboard" data-s="Home">{{ ic('home') }}<span class="tl">Dashboard</span></a>
-      <a href="{{ url_for('jails') }}" class="{{ 'on' if page=='jails' }}" title="Jails, banning and unbanning" data-s="Jails">{{ ic('jail') }}<span class="tl">Jails</span></a>
+      <a href="{{ url_for('jails') }}" class="{{ 'on' if page=='jails' }}" title="Jails, banning and unbanning" data-s="Jails">{{ ic('jail') }}<span class="tl">Jails<span class="tl-more"> &amp; Bans</span></span></a>
       <a href="{{ url_for('files') }}" class="{{ 'on' if page=='files' }}" title="Configuration" data-s="Config">{{ ic('file') }}<span class="tl">Configuration</span></a>
-      <a href="{{ url_for('activity') }}" class="{{ 'on' if page in ('activity', 'log') }}" title="Activity and log" data-s="Activity">{{ ic('activity') }}<span class="tl">Activity</span></a>
+      <a href="{{ url_for('activity') }}" class="{{ 'on' if page == 'activity' else 'on-narrow' if page == 'log' }}" title="Activity" data-s="Activity">{{ ic('activity') }}<span class="tl">Activity</span></a>
+      <a href="{{ url_for('log_page') }}" class="wide-only {{ 'on' if page == 'log' }}" title="Fail2ban's log" data-s="Log">{{ ic('log') }}<span class="tl">Log</span></a>
       <a href="{{ url_for('backups') }}" class="{{ 'on' if page=='backups' }}" title="Backups" data-s="Backups">{{ ic('archive') }}<span class="tl">Backups</span></a>
       <a href="{{ url_for('security') }}" class="{{ 'on' if page=='security' }}" title="Security" data-s="Security">{{ ic('key') }}<span class="tl">Security</span></a>
     </nav>
