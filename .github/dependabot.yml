@@ -6,6 +6,12 @@
 # Code security): a package with a known vulnerability gets a pull request as soon as the advisory is
 # published, without waiting for Monday, and gets the same test and notification.
 # The image itself (base images, Fail2ban, system packages) is scanned weekly by workflows/cve-check.yml.
+#
+# The weekly updates come as one pull request per kind (Python packages, editor packages, workflow actions),
+# so a week has at most three to review and one image build. Groups apply to these version updates only:
+# a security update still comes on its own, straight away. (Grouping all Python packages also keeps
+# cryptography and pyOpenSSL together: pyOpenSSL, needed by webauthn, only accepts a range of cryptography
+# versions, so separate pull requests for the two failed whenever one got ahead of the other.)
 version: 2
 updates:
   - package-ecosystem: pip
@@ -15,10 +21,9 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
-      # pyOpenSSL (needed by webauthn) only accepts a range of cryptography versions, so separate pull
-      # requests for the two fail whenever one gets ahead of the other
-      crypto:
-        patterns: ["cryptography", "pyopenssl"]
+      python:
+        applies-to: version-updates
+        patterns: ["*"]
 
   # CodeMirror and esbuild for the configuration editor (bundled into the image)
   - package-ecosystem: npm
@@ -28,11 +33,16 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
-      codemirror:
-        patterns: ["@codemirror/*", "@lezer/*", "@replit/*"]
+      editor:
+        applies-to: version-updates
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
       day: monday
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns: ["*"]
