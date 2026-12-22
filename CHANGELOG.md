@@ -3,6 +3,15 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## Unreleased
+
+### Changed
+- webauthn (passkeys) updated to 3.1.0: stricter checks of a new passkey's attestation, clearer errors on
+  malformed data; new passkeys may use ES384 keys (Dependabot ShlomiD83/Fail2ban-Admin#6).
+- Editor: CodeMirror view updated to 6.44.4.
+- Dependabot sends one weekly pull request per kind (Python, editor, workflow actions); security updates still
+  come on their own.
+
 ## 2026.12.22-1121
 
 ### Security
