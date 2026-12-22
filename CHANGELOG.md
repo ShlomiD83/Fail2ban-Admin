@@ -3,6 +3,12 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## 2026.12.22-1121
+
+### Security
+- urllib3 updated to 2.8.1, which fixes proxy headers leaking through redirects and three ways a malformed
+  response could exhaust memory or hang (Dependabot ShlomiD83/Fail2ban-Admin#5).
+
 ## 2026.12.20-1818
 
 ### Changed
