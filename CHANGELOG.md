@@ -3,7 +3,7 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
-## Unreleased
+## 2026.12.22-1223
 
 ### Changed
 - webauthn (passkeys) updated to 3.1.0: stricter checks of a new passkey's attestation, clearer errors on
