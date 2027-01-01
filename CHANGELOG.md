@@ -3,6 +3,13 @@
 All notable changes to Fail2ban Admin. Images are tagged by build date and time (`YYYY.MM.DD-HHmm`), so
 entries are headed by build date rather than by version.
 
+## 2027.01.01-2109
+
+### Fixed
+- Restoring a backup or importing a zip now says to restart the container, not reload, when it creates a filter or
+  action Fail2ban can't see yet (the crazymax image links those in only when it starts). The editor already
+  said so; the "Configuration changed" banner shown right after now agrees.
+
 ## 2026.12.28-1833
 
 ### Changed
