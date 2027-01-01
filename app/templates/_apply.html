@@ -12,12 +12,12 @@
   <button class="{{ cls }}">{{ ic('power') }}{{ label }}</button>
 </form>
 {%- endmacro %}
-{% macro pending_banner(pending) -%}
+{% macro pending_banner(pending, restart=false) -%}
 {% if pending %}
 <div class="banner" role="status">
-  <span><b>Configuration changed</b> ({{ pending|when|lower }}) after Fail2ban last loaded it. Reload to apply the changes; bans are kept.</span>
-  {{ reload_btn(cls='btn sm') }}
-  {{ restart_btn(cls='btn sec sm') }}
+  <span><b>Configuration changed</b> ({{ pending|when|lower }}) after Fail2ban last loaded it. {{ 'Restart the container' if restart else 'Reload' }} to apply the changes; bans are kept.</span>
+  {% if not restart %}{{ reload_btn(cls='btn sm') }}{% endif %}
+  {{ restart_btn(cls='btn sm' if restart else 'btn sec sm') }}
 </div>
 {% endif %}
 {%- endmacro %}

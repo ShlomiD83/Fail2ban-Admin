@@ -313,6 +313,25 @@ check "export is a zip with the jail file" bash -c "head -c 2 '$WORK/export.zip'
 get /backups; T="$(csrf)"
 post /backups/import -F "csrf=$T" -F "archive=@$(winpath "$WORK/export.zip");type=application/zip"
 check "an export imports back (within the size caps)" body_has "Imported: "
+# a filter Fail2ban hasn't seen since it started: the image links it in only at a restart, so "reload" won't do
+NEWF=$'[Definition]\nfailregex = ^<HOST> never seen$\n'
+get "/files/edit?path=filter.d/unseen.conf"; T="$(csrf)"
+post /files/edit -d csrf="$T" -d path=filter.d/unseen.conf -d base=new -d action=save --data-urlencode "content=$NEWF"
+check "a new filter: the editor asks for a restart" bash -c "grep -q 'until its container restarts' '$WORK/body' && grep -q 'Restart the container to apply' '$WORK/body'"
+curl -s -b "$JAR" -o "$WORK/unseen.zip" "$B/backups/export"
+post /files/delete -d csrf="$T" -d path=filter.d/unseen.conf
+get /backups; T="$(csrf)"
+post /backups/import -F "csrf=$T" -F "archive=@$(winpath "$WORK/unseen.zip");type=application/zip"
+check "import: a new filter asks for a restart" bash -c "grep -q 'Imported: 1 file' '$WORK/body' && grep -q 'until its container restarts' '$WORK/body'"
+post /files/delete -d csrf="$T" -d path=filter.d/unseen.conf
+get /backups; T="$(csrf)"
+UNSEEN="$(grep -o '/backups/filter.d__unseen.conf[^"/?]*' "$WORK/body" | head -1)"
+post "$UNSEEN" -d csrf="$T"
+check "restore: a deleted filter asks for a restart" bash -c "grep -q 'Restored filter.d/unseen.conf' '$WORK/body' && grep -q 'until its container restarts' '$WORK/body' && grep -q 'Restart the container to apply' '$WORK/body'"
+get /backups; T="$(csrf)"
+SEEN="$(grep -o '/backups/jail.d__smoke.local[^"/?]*' "$WORK/body" | head -1)"
+post "$SEEN" -d csrf="$T"
+check "restore: an existing file asks for a reload" bash -c "grep -q 'Restored jail.d/smoke.local' '$WORK/body' && grep -q 'Reload Fail2ban to apply it' '$WORK/body'"
 # a zip with a huge list of tiny entries is refused before it's opened (opening it builds an object per entry)
 docker exec "$NAME" /usr/bin/python -c "import io, sys, zipfile
 b = io.BytesIO()

@@ -9,7 +9,7 @@
   {% if is_new %}<span class="tag warn">new file, not saved yet</span>{% endif %}
   <span class="tag mut">{{ {'jail': 'jail', 'filter': 'filter', 'action': 'action', 'main': 'main file'}[kind] }}</span>
 </div>
-{% if saved %}{{ pending_banner(pending) }}{% endif %}
+{% if saved %}{{ pending_banner(pending, request.args.get('restart') == '1') }}{% endif %}
 {% if rel in ('jail.conf', 'fail2ban.conf') %}
 <div class="flash warn">This is Fail2ban's own file and may be replaced on an upgrade. Put changes in <code>{{ rel.replace('.conf', '.local') }}</code> or a file in jail.d instead.</div>
 {% endif %}

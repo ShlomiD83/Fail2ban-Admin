@@ -850,6 +850,17 @@ def backup(rel):
     return backup_file(full_path(rel), backup_base(rel))
 
 
+def restart_needed(rels):
+    """Whether Fail2ban can't see some of these just created files until its container restarts: the crazymax
+    image links filters and actions into /etc/fail2ban only when it starts."""
+    paths = [f"{F2B_ETC}/{r}" for r in rels if kind_of(r) in ("filter", "action")]
+    return bool(paths) and f2b.visible(*paths) is False
+
+
+RESTART_HINT = ("Fail2ban can't see {} until its container restarts (the image links filters and actions in at "
+                "start). Restart Fail2ban to use {}.")
+
+
 def atomic_write(rel, text):
     """Back up, then replace the file with text. Returns the backup's path (None for a new file)."""
     path = full_path(rel)
@@ -2144,10 +2155,7 @@ def file_edit():
             notes.append("previous version backed up as " + os.path.basename(bk))
         audit("File saved" if exists else "File created", rel, "; ".join(notes))
         msg = f"{rel} saved" + (" (backup created)." if bk else ".")
-        # new filters and actions in the crazymax image only appear in /etc/fail2ban after a restart
-        needs_restart = False
-        if not exists and kind_of(rel) in ("filter", "action"):
-            needs_restart = f2b.visible(f"{F2B_ETC}/{rel}") is False
+        needs_restart = not exists and restart_needed([rel])
         if apply_mode == "reload" and not needs_restart:
             try:
                 ok, out = f2b.client("reload")
@@ -2160,11 +2168,10 @@ def file_edit():
             except F2BError as e:
                 flash(msg + f" Fail2ban wasn't reloaded: {e}", "error")
         elif needs_restart:
-            flash(msg + " Fail2ban can't see this new file until its container restarts (the image links "
-                  "filters and actions in at start). Restart Fail2ban to use it.", "ok")
+            flash(msg + " " + RESTART_HINT.format("this new file", "it"), "ok")
         else:
             flash(msg + " Reload Fail2ban to apply it.", "ok")
-        return redirect(url_for("file_edit", path=rel, saved=1))
+        return redirect(url_for("file_edit", path=rel, saved=1, restart=1 if needs_restart else None))
 
     from_backup = request.args.get("from_backup", "")
     if from_backup:
@@ -2423,10 +2430,13 @@ def backup_view(name):
                 flash("Not restored: with this version Fail2ban's check finds problems: "
                       + "; ".join(res["errors"][:3])[:600] + " Open it in the editor to fix it first.", "error")
                 return redirect(url_for("backup_view", name=name))
+        existed = os.path.isfile(full_path(rel))
         atomic_write(rel, content)
         audit("Backup restored", rel, "from " + name)
-        flash(f"Restored {rel} from {name}. Reload Fail2ban to apply it.", "ok")
-        return redirect(url_for("files"))
+        needs_restart = not existed and restart_needed([rel])
+        flash(f"Restored {rel} from {name}. " + (RESTART_HINT.format("this file", "it") if needs_restart
+                                                 else "Reload Fail2ban to apply it."), "ok")
+        return redirect(url_for("files", restart=1 if needs_restart else None))
     diff = make_diff(read_text(full_path(rel)), content, "current", name)
     return render_template("backup_view.html", page="backups", name=name, rel=rel, content=content, diff=diff,
                            exists=os.path.isfile(full_path(rel)))
@@ -2570,20 +2580,26 @@ def import_zip():
             flash("Not imported: with these files Fail2ban's check finds problems: "
                   + "; ".join(res["errors"][:3])[:600] + " Tick 'Import anyway' to import regardless.", "error")
             return back
-    done = 0
+    done, created = 0, []
     for rel, text in changes.items():
-        if read_text(full_path(rel)) != text or not os.path.isfile(full_path(rel)):
+        existed = os.path.isfile(full_path(rel))
+        if not existed or read_text(full_path(rel)) != text:
             atomic_write(rel, text)
             done += 1
+            if not existed:
+                created.append(rel)
     if passkeys is not None:
         backup_file(PASSKEY_FILE, os.path.basename(PASSKEY_FILE))
         save_passkeys(passkeys)
     audit("Imported", up.filename[:100], f"{done} of {len(changes)} files changed"
           + ("; admin passkeys" if passkeys is not None else ""))
+    needs_restart = restart_needed(created)
     flash(f"Imported: {done} file(s) changed, {len(changes) - done} already identical"
           + (", admin passkeys replaced" if passkeys is not None else "")
-          + ". Every replaced file was backed up. Reload Fail2ban to apply.", "ok")
-    return redirect(url_for("files"))
+          + ". Every replaced file was backed up. "
+          + (RESTART_HINT.format("some of the new files", "them") if needs_restart
+             else "Reload Fail2ban to apply."), "ok")
+    return redirect(url_for("files", restart=1 if needs_restart else None))
 
 
 # ---------- errors and headers ----------

@@ -554,12 +554,12 @@ def log_tail(lines=200):
     return {"source": target, "lines": out.splitlines()}
 
 
-def visible(path):
-    """Whether a file exists inside the Fail2ban container (new filters/actions in the crazymax image only
-    become visible there after a restart)."""
+def visible(*paths):
+    """Whether files all exist inside the Fail2ban container (new filters/actions in the crazymax image only
+    become visible there after a restart). None when that can't be checked."""
     try:
-        code, _, _ = _exec(["python3", "-c", "import os,sys;sys.exit(0 if os.path.exists(sys.argv[1]) else 1)",
-                            path], "Checking a file")
+        code, _, _ = _exec(["python3", "-c", "import os,sys;sys.exit(0 if all(map(os.path.exists, sys.argv[1:])) else 1)",
+                            *paths], "Checking a file")
         return code == 0
     except F2BError:
         return None

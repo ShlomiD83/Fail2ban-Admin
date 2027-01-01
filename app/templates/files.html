@@ -5,7 +5,7 @@
 <div class="pagehead"><h1>Configuration</h1>
   <p class="sub">Files in <code>{{ config_dir }}</code>. Every save is checked with Fail2ban's own configuration reader and backed up first.</p>
 </div>
-{{ pending_banner(pending) }}
+{{ pending_banner(pending, request.args.get('restart') == '1') }}
 {% if not layout_ok %}
 <div class="flash warn">No jail.d, filter.d or action.d folder in <code>{{ config_dir }}</code>. Check that <code>FAIL2BAN_CONFIG_DIR</code> points at the folder mounted as Fail2ban's <code>/data</code> (crazymax image) or its configuration folder.</div>
 {% endif %}
