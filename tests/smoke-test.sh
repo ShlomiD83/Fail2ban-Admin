@@ -314,6 +314,7 @@ get /backups; T="$(csrf)"
 post /backups/import -F "csrf=$T" -F "archive=@$(winpath "$WORK/export.zip");type=application/zip"
 check "an export imports back (within the size caps)" body_has "Imported: "
 # a filter Fail2ban hasn't seen since it started: the image links it in only at a restart, so "reload" won't do
+sleep 3   # the panel counts a change within 2 s of a reload as loaded, and CI gets here that fast: no banner then
 NEWF=$'[Definition]\nfailregex = ^<HOST> never seen$\n'
 get "/files/edit?path=filter.d/unseen.conf"; T="$(csrf)"
 post /files/edit -d csrf="$T" -d path=filter.d/unseen.conf -d base=new -d action=save --data-urlencode "content=$NEWF"
